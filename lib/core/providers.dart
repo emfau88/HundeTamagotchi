@@ -71,3 +71,6 @@ final userProfileProvider = Provider<UserProfile>((ref) => UserProfile.stub());
 final notificationSettingsProvider = StateNotifierProvider<NotificationSettingsNotifier, NotificationState>(
   (ref) => NotificationSettingsNotifier(ref.watch(petLocalDataSourceProvider)),
 );
+
+
+final accessoryStatusTextProvider = StateProvider<String?>((ref) => null);

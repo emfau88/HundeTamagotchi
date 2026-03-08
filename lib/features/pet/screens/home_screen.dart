@@ -530,7 +530,7 @@ class _DogViewport extends ConsumerWidget {
                     margin: const EdgeInsets.symmetric(vertical: 8, horizontal: 20),
                     decoration: BoxDecoration(
                       borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: _kDark, width: 2),
+                      border: Border.all(color: _kDark, width: 3),
                       gradient: const LinearGradient(
                         colors: [_kYellow, _kAccent, _kYellow, _kAccent],
                       ),
@@ -934,10 +934,12 @@ class _StatusText extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final accessoryStatus = ref.watch(accessoryStatusTextProvider);
+    final text = accessoryStatus ?? _message;
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 20),
       child: Text(
-        _message,
+        text,
         textAlign: TextAlign.center,
         style: const TextStyle(
           fontSize: 15,
@@ -1335,6 +1337,16 @@ class _DressUpSheet extends ConsumerWidget {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('Unlocked at Level ${a.unlockLevel}')),
         );
+        return;
+      }
+
+      final nowActive = ref.read(petStateProvider).activeAccessories[a.id] ?? false;
+      if (nowActive) {
+        final name = ref.read(petStateProvider).name;
+        ref.read(accessoryStatusTextProvider.notifier).state = '$name looks adorable! ❤️';
+        Future<void>.delayed(const Duration(seconds: 3), () {
+          ref.read(accessoryStatusTextProvider.notifier).state = null;
+        });
       }
     }
 
@@ -1391,7 +1403,7 @@ class _DressUpSheet extends ConsumerWidget {
                               ? Colors.grey.shade200
                               : (active ? const Color(0xFFE8F8F1) : Colors.white),
                           borderRadius: BorderRadius.circular(14),
-                          border: Border.all(color: _kDark, width: 2),
+                          border: Border.all(color: active ? Colors.green.shade700 : _kDark, width: active ? 3 : 2),
                         ),
                         child: Stack(
                           children: [
@@ -1400,6 +1412,12 @@ class _DressUpSheet extends ConsumerWidget {
                                 top: 0,
                                 right: 0,
                                 child: Icon(Icons.lock, size: 18, color: Colors.black54),
+                              ),
+                            if (active)
+                              Positioned(
+                                top: 0,
+                                right: 0,
+                                child: Icon(Icons.check_circle, size: 18, color: Colors.green.shade700),
                               ),
                             Center(
                               child: Column(
