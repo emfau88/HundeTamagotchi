@@ -1,3 +1,4 @@
+import 'package:dogtamagotchi/features/notifications/state/notification_state.dart';
 import 'package:dogtamagotchi/features/pet/state/pet_state.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:timezone/data/latest.dart' as tz;
@@ -38,11 +39,11 @@ class NotificationService {
 
   Future<void> cancelAllPending() => _plugin.cancelAll();
 
-  Future<void> rescheduleForPet(PetState pet) async {
+  Future<void> rescheduleForPet(PetState pet, NotificationState settings) async {
     await cancelAllPending();
     final now = DateTime.now();
 
-    if (pet.hunger < 20) {
+    if (settings.hungerLow && pet.hunger < 20) {
       await _schedule(
         id: 1001,
         when: now.add(const Duration(minutes: 30)),
@@ -51,7 +52,7 @@ class NotificationService {
       );
     }
 
-    if (pet.happiness < 20) {
+    if (settings.happinessLow && pet.happiness < 20) {
       await _schedule(
         id: 1002,
         when: now.add(const Duration(hours: 2)),
@@ -60,7 +61,7 @@ class NotificationService {
       );
     }
 
-    if (pet.energy < 20) {
+    if (settings.energyLow && pet.energy < 20) {
       await _schedule(
         id: 1003,
         when: now.add(const Duration(minutes: 45)),
@@ -69,7 +70,7 @@ class NotificationService {
       );
     }
 
-    if (pet.hygiene < 20) {
+    if (settings.hygieneLow && pet.hygiene < 20) {
       await _schedule(
         id: 1004,
         when: now.add(const Duration(hours: 1)),
@@ -78,26 +79,32 @@ class NotificationService {
       );
     }
 
-    await _schedule(
+    if (settings.dailyMorning) {
+      await _schedule(
       id: 2001,
       when: _nextFixedHour(9),
       title: 'Good morning!',
       body: 'Good morning! ${pet.name} is already waiting! 🐾',
     );
+    }
 
-    await _schedule(
+    if (settings.dailyEvening) {
+      await _schedule(
       id: 2002,
       when: _nextFixedHour(19),
       title: 'Evening check-in',
       body: '${pet.name} had a long day. Ready to play? ⚡',
     );
+    }
 
-    await _schedule(
+    if (settings.inactive24h) {
+      await _schedule(
       id: 3001,
       when: now.add(const Duration(hours: 24)),
       title: 'Come back soon',
       body: '${pet.name} misses you a lot. It has been a whole day! 🐶',
     );
+    }
   }
 
   DateTime _nextFixedHour(int hour) {

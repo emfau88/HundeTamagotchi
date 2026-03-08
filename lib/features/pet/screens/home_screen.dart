@@ -1,4 +1,5 @@
 import 'package:dogtamagotchi/core/providers.dart';
+import 'package:dogtamagotchi/features/notifications/screens/notification_settings_screen.dart';
 import 'package:dogtamagotchi/features/pet/models/dog_breed.dart';
 import 'package:dogtamagotchi/features/pet/models/pet.dart';
 import 'package:dogtamagotchi/features/pet/models/trick.dart';
@@ -101,7 +102,11 @@ class _GameCard extends ConsumerWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          _CardHeader(petName: pet.name, breed: pet.breed, level: pet.level),
+          _CardHeader(petName: pet.name, breed: pet.breed, level: pet.level, onOpenSettings: () {
+            Navigator.of(context).push(
+              MaterialPageRoute<void>(builder: (_) => const NotificationSettingsScreen()),
+            );
+          }),
           _PetSwitcher(pets: pets, activePetId: activePetId),
           _DogViewport(pet: pet),
           const SizedBox(height: 12),
@@ -121,11 +126,12 @@ class _GameCard extends ConsumerWidget {
 
 // ── HEADER ───────────────────────────────────────────────────────
 class _CardHeader extends StatelessWidget {
-  const _CardHeader({required this.petName, required this.breed, required this.level});
+  const _CardHeader({required this.petName, required this.breed, required this.level, required this.onOpenSettings});
 
   final String petName;
   final DogBreed breed;
   final int level;
+  final VoidCallback onOpenSettings;
 
   @override
   Widget build(BuildContext context) {
@@ -161,6 +167,11 @@ class _CardHeader extends StatelessWidget {
               _LevelChip(level: level),
               const SizedBox(width: 6),
               _RenameButton(currentName: petName),
+              IconButton(
+                onPressed: onOpenSettings,
+                icon: const Icon(Icons.notifications_active_rounded, size: 20),
+                tooltip: 'Notification settings',
+              ),
             ],
           ),
         ],

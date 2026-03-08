@@ -1,3 +1,4 @@
+import 'package:dogtamagotchi/features/notifications/state/notification_settings_notifier.dart';
 import 'package:dogtamagotchi/features/notifications/state/notification_state.dart';
 import 'package:dogtamagotchi/features/pet/data/pet_local_data_source.dart';
 import 'package:dogtamagotchi/features/pet/data/pet_remote_sync_service.dart';
@@ -67,4 +68,6 @@ final petStateProvider = StateNotifierProvider<PetStateNotifier, PetState>(
 
 final userProfileProvider = Provider<UserProfile>((ref) => UserProfile.stub());
 
-final notificationProvider = Provider<NotificationState>((ref) => NotificationState.stub());
+final notificationSettingsProvider = StateNotifierProvider<NotificationSettingsNotifier, NotificationState>(
+  (ref) => NotificationSettingsNotifier(ref.watch(petLocalDataSourceProvider)),
+);
