@@ -23,6 +23,20 @@ final petRemoteSyncServiceProvider = Provider<PetRemoteSyncService>(
 
 final petSyncStatusProvider = StateProvider<SyncStatus>((ref) => SyncStatus.idle);
 
+final dogAnimationTriggerProvider = StateProvider<int>((ref) => 0);
+
+class DogVisualEffectEvent {
+  const DogVisualEffectEvent({required this.id, required this.emoji, required this.count});
+
+  final int id;
+  final String emoji;
+  final int count;
+}
+
+final dogVisualEffectProvider = StateProvider<DogVisualEffectEvent?>(
+  (ref) => null,
+);
+
 final petStateProvider = StateNotifierProvider<PetStateNotifier, PetState>(
   (ref) => PetStateNotifier(
     ref.watch(petLocalDataSourceProvider),

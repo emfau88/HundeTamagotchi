@@ -198,6 +198,13 @@ class _DogViewport extends StatelessWidget {
               child: Center(child: _BreathingDog(mood: pet.mood, breed: pet.breed)),
             ),
 
+            const Positioned(
+              top: 26,
+              left: 0,
+              right: 0,
+              child: _FloatingDogEffect(),
+            ),
+
             // Level badge
             Positioned(
               top: 10,
@@ -221,17 +228,17 @@ class _DogViewport extends StatelessWidget {
 
 // ── BREATHING DOG ────────────────────────────────────────────────
 // Übernommen 1:1 aus app.dart — gleiche AnimationController-Logik
-class _BreathingDog extends StatefulWidget {
+class _BreathingDog extends ConsumerStatefulWidget {
   const _BreathingDog({required this.mood, required this.breed});
 
   final String mood;
   final DogBreed breed;
 
   @override
-  State<_BreathingDog> createState() => _BreathingDogState();
+  ConsumerState<_BreathingDog> createState() => _BreathingDogState();
 }
 
-class _BreathingDogState extends State<_BreathingDog> with SingleTickerProviderStateMixin {
+class _BreathingDogState extends ConsumerState<_BreathingDog> with SingleTickerProviderStateMixin {
   late final AnimationController _controller;
 
   String get _emoji => widget.breed.baseEmoji;
@@ -266,11 +273,46 @@ class _BreathingDogState extends State<_BreathingDog> with SingleTickerProviderS
 
   @override
   Widget build(BuildContext context) {
+    final trigger = ref.watch(dogAnimationTriggerProvider);
     return ScaleTransition(
       scale: Tween<double>(begin: 0.95, end: 1.05).animate(
         CurvedAnimation(parent: _controller, curve: Curves.easeInOut),
       ),
-      child: Text(_emoji, style: const TextStyle(fontSize: 72)),
+      child: Text(_emoji, style: const TextStyle(fontSize: 72))
+          .animate(key: ValueKey('dog-bounce-$trigger'))
+          .scale(begin: const Offset(1, 1), end: const Offset(1.25, 1.25), duration: 175.ms, curve: Curves.elasticOut)
+          .then()
+          .scale(begin: const Offset(1.25, 1.25), end: const Offset(1, 1), duration: 175.ms, curve: Curves.elasticOut),
+    );
+  }
+}
+
+class _FloatingDogEffect extends ConsumerWidget {
+  const _FloatingDogEffect();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final event = ref.watch(dogVisualEffectProvider);
+    if (event == null) return const SizedBox.shrink();
+
+    return IgnorePointer(
+      child: SizedBox(
+        height: 80,
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: List.generate(event.count, (index) {
+            return Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              child: Text(event.emoji, style: const TextStyle(fontSize: 24))
+                  .animate(key: ValueKey('fx-${event.id}-$index'))
+                  .moveY(begin: 10, end: -22, duration: 650.ms, curve: Curves.easeOut)
+                  .fadeIn(duration: 120.ms)
+                  .then()
+                  .fadeOut(duration: 530.ms),
+            );
+          }),
+        ),
+      ),
     );
   }
 }
@@ -470,6 +512,16 @@ class _ActionButtons extends ConsumerWidget {
     final notifier = ref.read(petStateProvider.notifier);
     final sleeping = pet.isSleeping;
 
+    void triggerDogFx(String emoji, {int count = 3}) {
+      final trigger = ref.read(dogAnimationTriggerProvider.notifier);
+      trigger.state = trigger.state + 1;
+      ref.read(dogVisualEffectProvider.notifier).state = DogVisualEffectEvent(
+        id: trigger.state,
+        emoji: emoji,
+        count: count,
+      );
+    }
+
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16),
       child: Column(
@@ -480,14 +532,23 @@ class _ActionButtons extends ConsumerWidget {
                 label: 'FEED',
                 icon: '🍖',
                 color: const Color(0xFFfab1a0),
-                onTap: sleeping ? null : () => notifier.feed(),
+                onTap: sleeping ? null : () async {
+                  await notifier.feed();
+                  triggerDogFx('🍖');
+                },
               ),
               const SizedBox(width: 10),
               _ActionBtn(
                 label: 'PLAY',
                 icon: '🎾',
                 color: _kMint,
-                onTap: sleeping ? null : () => notifier.play(),
+                onTap: sleeping ? null : () async {
+                  await notifier.play();
+                  triggerDogFx('🎾');
+                  final trigger = ref.read(dogAnimationTriggerProvider.notifier);
+                  await Future<void>.delayed(const Duration(milliseconds: 180));
+                  trigger.state = trigger.state + 1;
+                },
               ),
             ],
           ),
@@ -498,14 +559,25 @@ class _ActionButtons extends ConsumerWidget {
                 label: sleeping ? 'WAKE UP' : 'SLEEP',
                 icon: sleeping ? '☀️' : 'ZZZ',
                 color: _kBlue,
-                onTap: sleeping ? () => notifier.wakeUp() : () => notifier.startSleep(),
+                onTap: sleeping
+                    ? () async {
+                        await notifier.wakeUp();
+                        triggerDogFx('☀️', count: 2);
+                      }
+                    : () async {
+                        await notifier.startSleep();
+                        triggerDogFx('💤', count: 2);
+                      },
               ),
               const SizedBox(width: 10),
               _ActionBtn(
                 label: 'BATH',
                 icon: '🚿',
                 color: _kCyan,
-                onTap: sleeping ? null : () => notifier.bath(),
+                onTap: sleeping ? null : () async {
+                  await notifier.bath();
+                  triggerDogFx('💧');
+                },
               ),
             ],
           ),
@@ -516,7 +588,10 @@ class _ActionButtons extends ConsumerWidget {
                 label: 'PET',
                 icon: '🤝',
                 color: _kLavender,
-                onTap: sleeping ? null : () => notifier.petDog(),
+                onTap: sleeping ? null : () async {
+                  await notifier.petDog();
+                  triggerDogFx('❤️');
+                },
               ),
               const SizedBox(width: 10),
               _ActionBtn(
