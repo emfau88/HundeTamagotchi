@@ -1,5 +1,6 @@
 import 'package:dogtamagotchi/core/providers.dart';
 import 'package:dogtamagotchi/features/notifications/screens/notification_settings_screen.dart';
+import 'package:dogtamagotchi/features/pet/models/accessory.dart';
 import 'package:dogtamagotchi/features/pet/models/dog_breed.dart';
 import 'package:dogtamagotchi/features/pet/models/pet.dart';
 import 'package:dogtamagotchi/features/pet/models/trick.dart';
@@ -543,6 +544,8 @@ class _DogViewport extends ConsumerWidget {
 
             _NightOverlay(),
 
+            _AccessoryOverlay(activeAccessories: pet.activeAccessories, level: pet.level),
+
             // Dog
             Positioned(
               bottom: 48,
@@ -779,6 +782,46 @@ class _NightOverlay extends StatelessWidget {
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _AccessoryOverlay extends StatelessWidget {
+  const _AccessoryOverlay({required this.activeAccessories, required this.level});
+
+  final Map<String, bool> activeAccessories;
+  final int level;
+
+  @override
+  Widget build(BuildContext context) {
+    final unlockedAndActive = accessoriesCatalog.where((a) {
+      final isActive = activeAccessories[a.id] ?? false;
+      return isActive && level >= a.unlockLevel;
+    }).toList(growable: false);
+
+    if (unlockedAndActive.isEmpty) return const SizedBox.shrink();
+
+    return Positioned(
+      top: 12,
+      left: 16,
+      right: 16,
+      child: Wrap(
+        alignment: WrapAlignment.center,
+        spacing: 6,
+        runSpacing: 4,
+        children: [
+          for (final a in unlockedAndActive)
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+              decoration: BoxDecoration(
+                color: Colors.white.withValues(alpha: 0.6),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: _kDark, width: 1),
+              ),
+              child: Text(a.emoji, style: const TextStyle(fontSize: 15)),
+            ),
+        ],
       ),
     );
   }

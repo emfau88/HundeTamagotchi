@@ -6,6 +6,7 @@ import 'package:dogtamagotchi/features/notifications/notification_service.dart';
 import 'package:dogtamagotchi/features/pet/data/pet_local_data_source.dart';
 import 'package:dogtamagotchi/features/pet/data/pet_remote_sync_service.dart';
 import 'package:dogtamagotchi/features/pet/data/pet_repository.dart';
+import 'package:dogtamagotchi/features/pet/models/accessory.dart';
 import 'package:dogtamagotchi/features/pet/models/dog_breed.dart';
 import 'package:dogtamagotchi/features/pet/models/pet.dart';
 import 'package:dogtamagotchi/features/pet/models/trick.dart';
@@ -57,6 +58,7 @@ class PetStateNotifier extends StateNotifier<PetState> {
 
     state = _applyOfflineDecay(activePet.state).copyWith(
       tricks: _normalizeTricks(activePet.state.tricks),
+      activeAccessories: _normalizeAccessories(activePet.state.activeAccessories),
     );
     await _saveCurrent();
 
@@ -65,7 +67,7 @@ class PetStateNotifier extends StateNotifier<PetState> {
       await _local.writeLastOpenDateToday();
     }
 
-    await NotificationService.instance.rescheduleForPet(state);
+    await NotificationService.instance.rescheduleForPet(state, _local.readNotificationSettings());
 
     _syncStatus.state = SyncStatus.idle;
     _dogAnimState.state = state.isSleeping ? DogAnimationState.sleeping : _idleMoodAnim();
@@ -85,6 +87,36 @@ class PetStateNotifier extends StateNotifier<PetState> {
     super.dispose();
   }
 
+
+
+  Map<String, bool> _normalizeAccessories(Map<String, bool> current) {
+    final next = <String, bool>{...current};
+    for (final accessory in accessoriesCatalog) {
+      next.putIfAbsent(accessory.id, () => false);
+    }
+    return next;
+  }
+
+  Future<bool> toggleAccessory(String accessoryId) async {
+    Accessory? target;
+    for (final a in accessoriesCatalog) {
+      if (a.id == accessoryId) {
+        target = a;
+        break;
+      }
+    }
+    if (target == null) return false;
+    if (state.level < target.unlockLevel) return false;
+
+    final current = _normalizeAccessories(state.activeAccessories);
+    current[target.id] = !(current[target.id] ?? false);
+    state = state.copyWith(
+      activeAccessories: current,
+      lastUpdatedEpochMs: DateTime.now().millisecondsSinceEpoch,
+    );
+    await _saveCurrent();
+    return true;
+  }
 
   Map<String, TrickProgress> _normalizeTricks(Map<String, TrickProgress> current) {
     final next = <String, TrickProgress>{...current};
@@ -320,10 +352,11 @@ class PetStateNotifier extends StateNotifier<PetState> {
     _activePetId.state = id;
     state = _applyOfflineDecay(found.first.state).copyWith(
       tricks: _normalizeTricks(found.first.state.tricks),
+      activeAccessories: _normalizeAccessories(found.first.state.activeAccessories),
     );
     _dogAnimState.state = state.isSleeping ? DogAnimationState.sleeping : _idleMoodAnim();
     await _saveCurrent();
-    await NotificationService.instance.rescheduleForPet(state);
+    await NotificationService.instance.rescheduleForPet(state, _local.readNotificationSettings());
   }
 
   Future<bool> adoptPet({required String name, required DogBreed breed}) async {
@@ -336,6 +369,7 @@ class PetStateNotifier extends StateNotifier<PetState> {
         xp: 0,
         level: 1,
         tricks: _normalizeTricks(const {}),
+        activeAccessories: _normalizeAccessories(const {}),
       ),
     );
     await _repo.save(pet);
