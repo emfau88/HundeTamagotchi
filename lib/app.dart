@@ -1,11 +1,9 @@
 import 'dart:async';
 
-import 'package:dogtamagotchi/core/providers.dart';
-import 'package:dogtamagotchi/features/pet/state/sync_status.dart';
+import 'package:dogtamagotchi/features/pet/screens/home_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_animate/flutter_animate.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lottie/lottie.dart';
 
 class DogTamagotchiApp extends StatelessWidget {
@@ -65,92 +63,6 @@ class _SplashScreenState extends State<SplashScreen> {
             .fadeIn(duration: 350.ms)
             .scale(begin: const Offset(0.94, 0.94), end: const Offset(1, 1), duration: 350.ms),
       ),
-    );
-  }
-}
-
-class DogHomeScreen extends ConsumerWidget {
-  const DogHomeScreen({super.key});
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final pet = ref.watch(petStateProvider);
-    final syncStatus = ref.watch(petSyncStatusProvider);
-
-    return Scaffold(
-      appBar: AppBar(title: const Text('DogTamagotchi')),
-      body: Column(
-        children: [
-          _SyncIndicator(status: syncStatus),
-          Expanded(
-            child: Center(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const _BreathingPaw(),
-                  const SizedBox(height: 12),
-                  Text('Pet: ${pet.name}').animate().fadeIn(duration: 220.ms),
-                ],
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _BreathingPaw extends StatefulWidget {
-  const _BreathingPaw();
-
-  @override
-  State<_BreathingPaw> createState() => _BreathingPawState();
-}
-
-class _BreathingPawState extends State<_BreathingPaw> with SingleTickerProviderStateMixin {
-  late final AnimationController _controller;
-
-  @override
-  void initState() {
-    super.initState();
-    // Section 10.3: looping animation via AnimationController.
-    _controller = AnimationController(vsync: this, duration: const Duration(milliseconds: 1300))
-      ..repeat(reverse: true);
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return ScaleTransition(
-      scale: Tween<double>(begin: 0.95, end: 1.05).animate(
-        CurvedAnimation(parent: _controller, curve: Curves.easeInOut),
-      ),
-      child: const Text('🐶', style: TextStyle(fontSize: 64)),
-    );
-  }
-}
-
-class _SyncIndicator extends StatelessWidget {
-  const _SyncIndicator({required this.status});
-
-  final SyncStatus status;
-
-  @override
-  Widget build(BuildContext context) {
-    if (status == SyncStatus.idle) {
-      return const SizedBox.shrink();
-    }
-    final text = status == SyncStatus.syncing ? 'Syncing…' : 'Sync issue (offline changes kept)';
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-      color: Colors.black.withValues(alpha: 0.06),
-      child: Text(text, style: Theme.of(context).textTheme.bodySmall),
     );
   }
 }

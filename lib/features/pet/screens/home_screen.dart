@@ -378,13 +378,13 @@ class _StatBars extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 20),
       child: Column(
         children: [
-          _StatBar(label: 'Hunger', icon: '🍖', value: pet.hunger, color: _kAccent),
+          _StatBar(label: 'Hunger', icon: '🍖', value: pet.hunger),
           const SizedBox(height: 8),
-          _StatBar(label: 'Happy', icon: '❤️', value: pet.happiness, color: Colors.redAccent),
+          _StatBar(label: 'Happy', icon: '❤️', value: pet.happiness),
           const SizedBox(height: 8),
-          _StatBar(label: 'Energy', icon: '⚡', value: pet.energy, color: _kYellow),
+          _StatBar(label: 'Energy', icon: '⚡', value: pet.energy),
           const SizedBox(height: 8),
-          _StatBar(label: 'Hygiene', icon: '🚿', value: pet.hygiene, color: _kCyan),
+          _StatBar(label: 'Hygiene', icon: '🚿', value: pet.hygiene),
         ],
       ),
     );
@@ -396,17 +396,15 @@ class _StatBar extends StatelessWidget {
     required this.label,
     required this.icon,
     required this.value,
-    required this.color,
   });
 
   final String label;
   final String icon;
   final double value;
-  final Color color;
 
   Color get _barColor {
-    if (value > 60) return color;
-    if (value > 30) return Colors.orange;
+    if (value > 60) return Colors.green;
+    if (value >= 30) return Colors.orange;
     return Colors.red;
   }
 
@@ -423,17 +421,23 @@ class _StatBar extends StatelessWidget {
           child: Container(
             height: 16,
             decoration: BoxDecoration(
-              color: Colors.grey.shade200,
               borderRadius: BorderRadius.circular(8),
               border: Border.all(color: _kDark, width: 1.5),
             ),
             child: ClipRRect(
-              borderRadius: BorderRadius.circular(6),
-              child: AnimatedFractionallySizedBox(
+              borderRadius: BorderRadius.circular(8),
+              child: TweenAnimationBuilder<double>(
+                tween: Tween<double>(begin: 0, end: (value / 100).clamp(0.0, 1.0)),
                 duration: const Duration(milliseconds: 400),
                 curve: Curves.easeOut,
-                widthFactor: (value / 100).clamp(0.0, 1.0),
-                child: Container(color: _barColor),
+                builder: (context, animatedValue, _) {
+                  return LinearProgressIndicator(
+                    value: animatedValue,
+                    minHeight: 16,
+                    backgroundColor: Colors.grey.shade200,
+                    valueColor: AlwaysStoppedAnimation<Color>(_barColor),
+                  );
+                },
               ),
             ),
           ),

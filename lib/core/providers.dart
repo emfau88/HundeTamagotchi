@@ -16,6 +16,7 @@ final petLocalDataSourceProvider = Provider<PetLocalDataSource>(
   (ref) => PetLocalDataSource(ref.watch(petBoxProvider)),
 );
 
+// Stub — macht nichts, bleibt für spätere Firebase-Integration
 final petRemoteSyncServiceProvider = Provider<PetRemoteSyncService>(
   (ref) => PetRemoteSyncService(),
 );
