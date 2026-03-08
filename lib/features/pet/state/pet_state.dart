@@ -10,6 +10,8 @@ class PetState {
     required this.hygiene,
     required this.isSleeping,
     required this.lastUpdatedEpochMs,
+    required this.xp,
+    required this.level,
   });
 
   final String name;
@@ -20,6 +22,10 @@ class PetState {
   final double hygiene;
   final bool isSleeping;
   final int lastUpdatedEpochMs;
+  final int xp;
+  final int level;
+
+  double get levelProgress => (xp % 150) / 150.0;
 
   // Mood wird berechnet, nie gespeichert
   String get mood {
@@ -41,6 +47,8 @@ class PetState {
         hygiene: 100,
         isSleeping: false,
         lastUpdatedEpochMs: DateTime.now().millisecondsSinceEpoch,
+        xp: 0,
+        level: 1,
       );
 
   factory PetState.fromMap(Map<dynamic, dynamic> map) => PetState(
@@ -53,6 +61,8 @@ class PetState {
         isSleeping: (map['isSleeping'] as bool?) ?? false,
         lastUpdatedEpochMs:
             ((map['lastUpdatedEpochMs'] as num?) ?? DateTime.now().millisecondsSinceEpoch).toInt(),
+        xp: ((map['xp'] as num?) ?? 0).toInt(),
+        level: ((map['level'] as num?) ?? 1).toInt().clamp(1, 10),
       );
 
   Map<String, dynamic> toMap() => {
@@ -64,6 +74,8 @@ class PetState {
         'hygiene': hygiene,
         'isSleeping': isSleeping,
         'lastUpdatedEpochMs': lastUpdatedEpochMs,
+        'xp': xp,
+        'level': level,
       };
 
   PetState copyWith({
@@ -75,6 +87,8 @@ class PetState {
     double? hygiene,
     bool? isSleeping,
     int? lastUpdatedEpochMs,
+    int? xp,
+    int? level,
   }) =>
       PetState(
         name: name ?? this.name,
@@ -85,5 +99,7 @@ class PetState {
         hygiene: hygiene ?? this.hygiene,
         isSleeping: isSleeping ?? this.isSleeping,
         lastUpdatedEpochMs: lastUpdatedEpochMs ?? this.lastUpdatedEpochMs,
+        xp: xp ?? this.xp,
+        level: level ?? this.level,
       );
 }

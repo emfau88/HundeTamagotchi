@@ -39,6 +39,7 @@ class PetStateNotifier extends StateNotifier<PetState> {
 
   Timer? _ticker;
   late String _currentPetId;
+  final List<int> _petDogEpochMs = <int>[];
 
   List<Pet> get pets => _repo.loadAll();
 
@@ -114,6 +115,21 @@ class PetStateNotifier extends StateNotifier<PetState> {
     });
   }
 
+
+  int _computeLevel(int xp) => (1 + (xp ~/ 150)).clamp(1, 10);
+
+  Future<void> addXP(int amount) async {
+    if (amount <= 0) return;
+    final nextXp = (state.xp + amount).clamp(0, 1499);
+    final nextLevel = _computeLevel(nextXp);
+    state = state.copyWith(
+      xp: nextXp,
+      level: nextLevel,
+      lastUpdatedEpochMs: DateTime.now().millisecondsSinceEpoch,
+    );
+    await _saveCurrent();
+  }
+
   Future<void> feed() async {
     if (state.isSleeping) return;
     _setActionAnim(DogAnimationState.eating, hold: const Duration(milliseconds: 520));
@@ -123,6 +139,7 @@ class PetStateNotifier extends StateNotifier<PetState> {
       lastUpdatedEpochMs: DateTime.now().millisecondsSinceEpoch,
     );
     await _saveCurrent();
+    await addXP(10);
   }
 
   Future<void> play() async {
@@ -134,6 +151,7 @@ class PetStateNotifier extends StateNotifier<PetState> {
       lastUpdatedEpochMs: DateTime.now().millisecondsSinceEpoch,
     );
     await _saveCurrent();
+    await addXP(15);
   }
 
   Future<void> startSleep() async {
@@ -154,6 +172,7 @@ class PetStateNotifier extends StateNotifier<PetState> {
       lastUpdatedEpochMs: DateTime.now().millisecondsSinceEpoch,
     );
     await _saveCurrent();
+    await addXP(20);
   }
 
   Future<void> bath() async {
@@ -165,16 +184,26 @@ class PetStateNotifier extends StateNotifier<PetState> {
       lastUpdatedEpochMs: DateTime.now().millisecondsSinceEpoch,
     );
     await _saveCurrent();
+    await addXP(10);
   }
 
   Future<void> petDog() async {
     if (state.isSleeping) return;
+
+    final now = DateTime.now().millisecondsSinceEpoch;
+    _petDogEpochMs.removeWhere((t) => now - t > 60000);
+    final canAwardXp = _petDogEpochMs.length < 5;
+    _petDogEpochMs.add(now);
+
     _setActionAnim(DogAnimationState.petting);
     state = state.copyWith(
       happiness: (state.happiness + 10).clamp(0.0, 100.0),
-      lastUpdatedEpochMs: DateTime.now().millisecondsSinceEpoch,
+      lastUpdatedEpochMs: now,
     );
     await _saveCurrent();
+    if (canAwardXp) {
+      await addXP(3);
+    }
   }
 
   Future<void> rename(String newName) async {
@@ -202,7 +231,7 @@ class PetStateNotifier extends StateNotifier<PetState> {
     if (_repo.loadAll().length >= 3) return false;
     final pet = Pet(
       id: 'pet_${DateTime.now().microsecondsSinceEpoch}',
-      state: PetState.initial().copyWith(name: name, breed: breed),
+      state: PetState.initial().copyWith(name: name, breed: breed, xp: 0, level: 1),
     );
     await _repo.save(pet);
     await switchActivePet(pet.id);
