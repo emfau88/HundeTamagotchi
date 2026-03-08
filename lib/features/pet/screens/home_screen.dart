@@ -21,15 +21,39 @@ const _kBgStart = Color(0xFFffeaa7);
 const _kBgMid = Color(0xFFfab1a0);
 const _kBgEnd = Color(0xFFfd79a8);
 
-class DogHomeScreen extends ConsumerWidget {
+class DogHomeScreen extends ConsumerStatefulWidget {
   const DogHomeScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<DogHomeScreen> createState() => _DogHomeScreenState();
+}
+
+class _DogHomeScreenState extends ConsumerState<DogHomeScreen> {
+  int? _lastSeenLevel;
+
+  @override
+  Widget build(BuildContext context) {
     final pet = ref.watch(petStateProvider);
     final notifier = ref.read(petStateProvider.notifier);
     final activePetId = ref.watch(activePetIdProvider);
     final pets = notifier.pets;
+
+    if (_lastSeenLevel == null) {
+      _lastSeenLevel = pet.level;
+    } else if (pet.level > _lastSeenLevel!) {
+      final reachedLevel = pet.level;
+      _lastSeenLevel = reachedLevel;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        showDialog<void>(
+          context: context,
+          barrierDismissible: true,
+          builder: (_) => _LevelUpDialog(name: pet.name, level: reachedLevel),
+        );
+      });
+    } else {
+      _lastSeenLevel = pet.level;
+    }
 
     return Scaffold(
       body: Container(
@@ -75,7 +99,7 @@ class _GameCard extends ConsumerWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          _CardHeader(petName: pet.name, breed: pet.breed),
+          _CardHeader(petName: pet.name, breed: pet.breed, level: pet.level),
           _PetSwitcher(pets: pets, activePetId: activePetId),
           _DogViewport(pet: pet),
           const SizedBox(height: 12),
@@ -84,6 +108,8 @@ class _GameCard extends ConsumerWidget {
           _StatBars(pet: pet),
           const SizedBox(height: 16),
           _ActionButtons(pet: pet),
+          const SizedBox(height: 12),
+          _XpProgressBar(pet: pet),
           const SizedBox(height: 20),
         ],
       ),
@@ -93,10 +119,11 @@ class _GameCard extends ConsumerWidget {
 
 // ── HEADER ───────────────────────────────────────────────────────
 class _CardHeader extends StatelessWidget {
-  const _CardHeader({required this.petName, required this.breed});
+  const _CardHeader({required this.petName, required this.breed, required this.level});
 
   final String petName;
   final DogBreed breed;
+  final int level;
 
   @override
   Widget build(BuildContext context) {
@@ -128,6 +155,8 @@ class _CardHeader extends StatelessWidget {
                   ),
                 ).animate().fadeIn(duration: 300.ms),
               ),
+              const SizedBox(width: 6),
+              _LevelChip(level: level),
               const SizedBox(width: 6),
               _RenameButton(currentName: petName),
             ],
@@ -973,6 +1002,123 @@ class _StatBarState extends State<_StatBar> {
           ),
         ),
       ],
+    );
+  }
+}
+
+class _LevelChip extends StatelessWidget {
+  const _LevelChip({required this.level});
+
+  final int level;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: BoxDecoration(
+        color: _kYellow,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: _kDark, width: 2),
+      ),
+      child: Text(
+        'Lv $level',
+        style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 12, color: _kDark),
+      ),
+    );
+  }
+}
+
+class _XpProgressBar extends StatelessWidget {
+  const _XpProgressBar({required this.pet});
+
+  final PetState pet;
+
+  @override
+  Widget build(BuildContext context) {
+    final progress = pet.levelProgress.clamp(0.0, 1.0);
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 20),
+      child: Column(
+        children: [
+          Row(
+            children: [
+              Text('XP ${pet.xp}', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: _kDark)),
+              const Spacer(),
+              Text('Level ${pet.level}', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: _kDark)),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Container(
+            height: 8,
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(999),
+              border: Border.all(color: _kDark, width: 1.5),
+            ),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(999),
+              child: TweenAnimationBuilder<double>(
+                duration: const Duration(milliseconds: 380),
+                tween: Tween<double>(begin: 0, end: progress),
+                builder: (context, v, child) => LinearProgressIndicator(
+                  value: v,
+                  backgroundColor: Colors.grey.shade200,
+                  valueColor: const AlwaysStoppedAnimation<Color>(_kLavender),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _LevelUpDialog extends StatelessWidget {
+  const _LevelUpDialog({required this.name, required this.level});
+
+  final String name;
+  final int level;
+
+  @override
+  Widget build(BuildContext context) {
+    return Dialog(
+      backgroundColor: Colors.transparent,
+      insetPadding: const EdgeInsets.symmetric(horizontal: 24),
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () => Navigator.of(context).pop(),
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+          IgnorePointer(
+            child: Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: List.generate(
+                24,
+                (i) => Text(i.isEven ? '🎉' : '✨', style: const TextStyle(fontSize: 18))
+                    .animate(onPlay: (c) => c.repeat(reverse: true))
+                    .moveY(begin: -8, end: 8, duration: (500 + (i % 5) * 80).ms)
+                    .fadeIn(duration: 220.ms),
+              ),
+            ),
+          ),
+            Container(
+              padding: const EdgeInsets.all(18),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(color: _kDark, width: 3),
+              ),
+              child: Text(
+                '$name reached Level $level! 🎉\n\nTap to dismiss',
+                textAlign: TextAlign.center,
+                style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: _kDark),
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
