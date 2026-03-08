@@ -1,5 +1,34 @@
 import 'package:dogtamagotchi/features/pet/models/dog_breed.dart';
 
+class TrickProgress {
+  const TrickProgress({
+    required this.learned,
+    required this.practiceCount,
+  });
+
+  final bool learned;
+  final int practiceCount;
+
+  factory TrickProgress.fromMap(Map<dynamic, dynamic> map) => TrickProgress(
+        learned: (map['learned'] as bool?) ?? false,
+        practiceCount: ((map['practiceCount'] as num?) ?? 0).toInt(),
+      );
+
+  Map<String, dynamic> toMap() => {
+        'learned': learned,
+        'practiceCount': practiceCount,
+      };
+
+  TrickProgress copyWith({
+    bool? learned,
+    int? practiceCount,
+  }) =>
+      TrickProgress(
+        learned: learned ?? this.learned,
+        practiceCount: practiceCount ?? this.practiceCount,
+      );
+}
+
 class PetState {
   const PetState({
     required this.name,
@@ -12,6 +41,7 @@ class PetState {
     required this.lastUpdatedEpochMs,
     required this.xp,
     required this.level,
+    required this.tricks,
   });
 
   final String name;
@@ -24,6 +54,7 @@ class PetState {
   final int lastUpdatedEpochMs;
   final int xp;
   final int level;
+  final Map<String, TrickProgress> tricks;
 
   double get levelProgress => (xp % 150) / 150.0;
 
@@ -49,6 +80,7 @@ class PetState {
         lastUpdatedEpochMs: DateTime.now().millisecondsSinceEpoch,
         xp: 0,
         level: 1,
+        tricks: const {},
       );
 
   factory PetState.fromMap(Map<dynamic, dynamic> map) => PetState(
@@ -63,6 +95,8 @@ class PetState {
             ((map['lastUpdatedEpochMs'] as num?) ?? DateTime.now().millisecondsSinceEpoch).toInt(),
         xp: ((map['xp'] as num?) ?? 0).toInt(),
         level: ((map['level'] as num?) ?? 1).toInt().clamp(1, 10),
+        tricks: ((map['tricks'] as Map?) ?? const {})
+            .map((key, value) => MapEntry(key.toString(), TrickProgress.fromMap((value as Map?) ?? const {}))),
       );
 
   Map<String, dynamic> toMap() => {
@@ -76,6 +110,7 @@ class PetState {
         'lastUpdatedEpochMs': lastUpdatedEpochMs,
         'xp': xp,
         'level': level,
+        'tricks': tricks.map((key, value) => MapEntry(key, value.toMap())),
       };
 
   PetState copyWith({
@@ -89,6 +124,7 @@ class PetState {
     int? lastUpdatedEpochMs,
     int? xp,
     int? level,
+    Map<String, TrickProgress>? tricks,
   }) =>
       PetState(
         name: name ?? this.name,
@@ -101,5 +137,6 @@ class PetState {
         lastUpdatedEpochMs: lastUpdatedEpochMs ?? this.lastUpdatedEpochMs,
         xp: xp ?? this.xp,
         level: level ?? this.level,
+        tricks: tricks ?? this.tricks,
       );
 }

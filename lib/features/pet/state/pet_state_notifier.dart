@@ -6,6 +6,7 @@ import 'package:dogtamagotchi/features/pet/data/pet_remote_sync_service.dart';
 import 'package:dogtamagotchi/features/pet/data/pet_repository.dart';
 import 'package:dogtamagotchi/features/pet/models/dog_breed.dart';
 import 'package:dogtamagotchi/features/pet/models/pet.dart';
+import 'package:dogtamagotchi/features/pet/models/trick.dart';
 import 'package:dogtamagotchi/features/pet/state/dog_animation_state.dart';
 import 'package:dogtamagotchi/features/pet/state/pet_state.dart';
 import 'package:dogtamagotchi/features/pet/state/sync_status.dart';
@@ -48,7 +49,9 @@ class PetStateNotifier extends StateNotifier<PetState> {
     _currentPetId = activePet.id;
     _activePetId.state = activePet.id;
 
-    state = _applyOfflineDecay(activePet.state);
+    state = _applyOfflineDecay(activePet.state).copyWith(
+      tricks: _normalizeTricks(activePet.state.tricks),
+    );
     await _saveCurrent();
     _syncStatus.state = SyncStatus.idle;
     _dogAnimState.state = state.isSleeping ? DogAnimationState.sleeping : _idleMoodAnim();
@@ -66,6 +69,15 @@ class PetStateNotifier extends StateNotifier<PetState> {
   void dispose() {
     _ticker?.cancel();
     super.dispose();
+  }
+
+
+  Map<String, TrickProgress> _normalizeTricks(Map<String, TrickProgress> current) {
+    final next = <String, TrickProgress>{...current};
+    for (final trick in tricksCatalog) {
+      next.putIfAbsent(trick.id, () => const TrickProgress(learned: false, practiceCount: 0));
+    }
+    return next;
   }
 
   PetState _applyOfflineDecay(PetState saved) {
@@ -222,7 +234,9 @@ class PetStateNotifier extends StateNotifier<PetState> {
 
     _currentPetId = id;
     _activePetId.state = id;
-    state = _applyOfflineDecay(found.first.state);
+    state = _applyOfflineDecay(found.first.state).copyWith(
+      tricks: _normalizeTricks(found.first.state.tricks),
+    );
     _dogAnimState.state = state.isSleeping ? DogAnimationState.sleeping : _idleMoodAnim();
     await _saveCurrent();
   }
@@ -231,7 +245,13 @@ class PetStateNotifier extends StateNotifier<PetState> {
     if (_repo.loadAll().length >= 3) return false;
     final pet = Pet(
       id: 'pet_${DateTime.now().microsecondsSinceEpoch}',
-      state: PetState.initial().copyWith(name: name, breed: breed, xp: 0, level: 1),
+      state: PetState.initial().copyWith(
+        name: name,
+        breed: breed,
+        xp: 0,
+        level: 1,
+        tricks: _normalizeTricks(const {}),
+      ),
     );
     await _repo.save(pet);
     await switchActivePet(pet.id);
