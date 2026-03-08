@@ -2,6 +2,7 @@
 
 import 'dart:async';
 
+import 'package:dogtamagotchi/features/notifications/notification_service.dart';
 import 'package:dogtamagotchi/features/pet/data/pet_local_data_source.dart';
 import 'package:dogtamagotchi/features/pet/data/pet_remote_sync_service.dart';
 import 'package:dogtamagotchi/features/pet/data/pet_repository.dart';
@@ -63,6 +64,8 @@ class PetStateNotifier extends StateNotifier<PetState> {
       await addXP(25);
       await _local.writeLastOpenDateToday();
     }
+
+    await NotificationService.instance.rescheduleForPet(state);
 
     _syncStatus.state = SyncStatus.idle;
     _dogAnimState.state = state.isSleeping ? DogAnimationState.sleeping : _idleMoodAnim();
@@ -320,6 +323,7 @@ class PetStateNotifier extends StateNotifier<PetState> {
     );
     _dogAnimState.state = state.isSleeping ? DogAnimationState.sleeping : _idleMoodAnim();
     await _saveCurrent();
+    await NotificationService.instance.rescheduleForPet(state);
   }
 
   Future<bool> adoptPet({required String name, required DogBreed breed}) async {
