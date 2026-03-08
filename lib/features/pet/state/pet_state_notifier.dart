@@ -258,6 +258,47 @@ class PetStateNotifier extends StateNotifier<PetState> {
     return TrickActionResult.success;
   }
 
+
+  Future<String> applyCatchResult(int score) async {
+    var xpGain = 0;
+    var happinessDelta = 0.0;
+    var energyDelta = 0.0;
+    late final String status;
+
+    if (score <= 0) {
+      status = 'Missed them all! Try again! 😅';
+    } else if (score <= 4) {
+      xpGain = 5;
+      happinessDelta = 10;
+      status = 'Good try! 🎾';
+    } else if (score <= 9) {
+      xpGain = 30;
+      happinessDelta = 20;
+      energyDelta = -10;
+      status = 'Amazing! $score catches! 🌟';
+    } else {
+      xpGain = 60;
+      happinessDelta = 30;
+      energyDelta = -15;
+      status = 'LEGENDARY! 🏆';
+    }
+
+    if (happinessDelta != 0 || energyDelta != 0) {
+      state = state.copyWith(
+        happiness: (state.happiness + happinessDelta).clamp(0.0, 100.0),
+        energy: (state.energy + energyDelta).clamp(0.0, 100.0),
+        lastUpdatedEpochMs: DateTime.now().millisecondsSinceEpoch,
+      );
+      await _saveCurrent();
+    }
+
+    if (xpGain > 0) {
+      await addXP(xpGain);
+    }
+
+    return status;
+  }
+
   Future<void> feed() async {
     if (state.isSleeping) return;
     _setActionAnim(DogAnimationState.eating, hold: const Duration(milliseconds: 520));

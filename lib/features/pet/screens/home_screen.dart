@@ -1318,8 +1318,15 @@ class _ActionButtons extends ConsumerWidget {
                           MaterialPageRoute(builder: (_) => const CatchMinigameScreen()),
                         );
                         if (!context.mounted || score == null) return;
+                        final resultText = await notifier.applyCatchResult(score);
+                        if (!context.mounted) return;
+                        final name = ref.read(petStateProvider).name;
+                        ref.read(accessoryStatusTextProvider.notifier).state = resultText;
+                        Future<void>.delayed(const Duration(seconds: 4), () {
+                          ref.read(accessoryStatusTextProvider.notifier).state = null;
+                        });
                         ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(content: Text('Catch finished: $score catches')),
+                          SnackBar(content: Text('$name: $resultText')),
                         );
                       },
               ),
