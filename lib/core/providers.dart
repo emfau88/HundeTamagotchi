@@ -2,6 +2,7 @@ import 'package:dogtamagotchi/features/notifications/state/notification_state.da
 import 'package:dogtamagotchi/features/pet/data/pet_local_data_source.dart';
 import 'package:dogtamagotchi/features/pet/data/pet_remote_sync_service.dart';
 import 'package:dogtamagotchi/features/pet/data/pet_repository.dart';
+import 'package:dogtamagotchi/features/pet/state/dog_animation_state.dart';
 import 'package:dogtamagotchi/features/pet/state/pet_state.dart';
 import 'package:dogtamagotchi/features/pet/state/pet_state_notifier.dart';
 import 'package:dogtamagotchi/features/pet/state/sync_status.dart';
@@ -35,6 +36,7 @@ final petSyncStatusProvider = StateProvider<SyncStatus>((ref) => SyncStatus.idle
 final activePetIdProvider = StateProvider<String?>((ref) => null);
 
 final dogAnimationTriggerProvider = StateProvider<int>((ref) => 0);
+final dogAnimationStateProvider = StateProvider<DogAnimationState>((ref) => DogAnimationState.idle);
 
 class DogVisualEffectEvent {
   const DogVisualEffectEvent({required this.id, required this.emoji, required this.count});
@@ -55,6 +57,7 @@ final petStateProvider = StateNotifierProvider<PetStateNotifier, PetState>(
       ref.watch(petRepositoryProvider),
       ref.watch(petRemoteSyncServiceProvider),
       ref.watch(petSyncStatusProvider.notifier),
+      ref.watch(dogAnimationStateProvider.notifier),
       ref.watch(activePetIdProvider.notifier),
       activeId,
     );

@@ -6,6 +6,7 @@ import 'package:dogtamagotchi/features/pet/data/pet_remote_sync_service.dart';
 import 'package:dogtamagotchi/features/pet/data/pet_repository.dart';
 import 'package:dogtamagotchi/features/pet/models/dog_breed.dart';
 import 'package:dogtamagotchi/features/pet/models/pet.dart';
+import 'package:dogtamagotchi/features/pet/state/dog_animation_state.dart';
 import 'package:dogtamagotchi/features/pet/state/pet_state.dart';
 import 'package:dogtamagotchi/features/pet/state/sync_status.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -22,6 +23,7 @@ class PetStateNotifier extends StateNotifier<PetState> {
     this._repo,
     this._remote,
     this._syncStatus,
+    this._dogAnimState,
     this._activePetId,
     this._initialActivePetId,
   ) : super(PetState.initial()) {
@@ -31,6 +33,7 @@ class PetStateNotifier extends StateNotifier<PetState> {
   final PetRepository _repo;
   final PetRemoteSyncService _remote;
   final StateController<SyncStatus> _syncStatus;
+  final StateController<DogAnimationState> _dogAnimState;
   final StateController<String?> _activePetId;
   final String? _initialActivePetId;
 
@@ -47,6 +50,7 @@ class PetStateNotifier extends StateNotifier<PetState> {
     state = _applyOfflineDecay(activePet.state);
     await _saveCurrent();
     _syncStatus.state = SyncStatus.idle;
+    _dogAnimState.state = state.isSleeping ? DogAnimationState.sleeping : _idleMoodAnim();
     _startTicker();
   }
 
@@ -95,8 +99,24 @@ class PetStateNotifier extends StateNotifier<PetState> {
     );
   }
 
+
+  DogAnimationState _idleMoodAnim() => switch (state.mood) {
+        'sleeping' => DogAnimationState.sleeping,
+        'happy' => DogAnimationState.happy,
+        'sad' => DogAnimationState.sad,
+        _ => DogAnimationState.idle,
+      };
+
+  void _setActionAnim(DogAnimationState actionState, {Duration hold = const Duration(milliseconds: 420)}) {
+    _dogAnimState.state = actionState;
+    Timer(hold, () {
+      _dogAnimState.state = _idleMoodAnim();
+    });
+  }
+
   Future<void> feed() async {
     if (state.isSleeping) return;
+    _setActionAnim(DogAnimationState.eating, hold: const Duration(milliseconds: 520));
     state = state.copyWith(
       hunger: (state.hunger + 35).clamp(0.0, 100.0),
       happiness: (state.happiness + 5).clamp(0.0, 100.0),
@@ -107,6 +127,7 @@ class PetStateNotifier extends StateNotifier<PetState> {
 
   Future<void> play() async {
     if (state.isSleeping || state.energy < 10) return;
+    _setActionAnim(DogAnimationState.jumping, hold: const Duration(milliseconds: 650));
     state = state.copyWith(
       happiness: (state.happiness + 25).clamp(0.0, 100.0),
       energy: (state.energy - 15).clamp(0.0, 100.0),
@@ -117,6 +138,7 @@ class PetStateNotifier extends StateNotifier<PetState> {
 
   Future<void> startSleep() async {
     if (state.isSleeping) return;
+    _dogAnimState.state = DogAnimationState.sleeping;
     state = state.copyWith(
       isSleeping: true,
       lastUpdatedEpochMs: DateTime.now().millisecondsSinceEpoch,
@@ -126,6 +148,7 @@ class PetStateNotifier extends StateNotifier<PetState> {
 
   Future<void> wakeUp() async {
     if (!state.isSleeping) return;
+    _dogAnimState.state = DogAnimationState.idle;
     state = state.copyWith(
       isSleeping: false,
       lastUpdatedEpochMs: DateTime.now().millisecondsSinceEpoch,
@@ -135,6 +158,7 @@ class PetStateNotifier extends StateNotifier<PetState> {
 
   Future<void> bath() async {
     if (state.isSleeping) return;
+    _setActionAnim(DogAnimationState.bathing);
     state = state.copyWith(
       hygiene: (state.hygiene + 40).clamp(0.0, 100.0),
       happiness: (state.happiness + 5).clamp(0.0, 100.0),
@@ -145,6 +169,7 @@ class PetStateNotifier extends StateNotifier<PetState> {
 
   Future<void> petDog() async {
     if (state.isSleeping) return;
+    _setActionAnim(DogAnimationState.petting);
     state = state.copyWith(
       happiness: (state.happiness + 10).clamp(0.0, 100.0),
       lastUpdatedEpochMs: DateTime.now().millisecondsSinceEpoch,
@@ -158,6 +183,7 @@ class PetStateNotifier extends StateNotifier<PetState> {
       lastUpdatedEpochMs: DateTime.now().millisecondsSinceEpoch,
     );
     await _saveCurrent();
+    _dogAnimState.state = _idleMoodAnim();
   }
 
   Future<void> switchActivePet(String id) async {
@@ -168,6 +194,7 @@ class PetStateNotifier extends StateNotifier<PetState> {
     _currentPetId = id;
     _activePetId.state = id;
     state = _applyOfflineDecay(found.first.state);
+    _dogAnimState.state = state.isSleeping ? DogAnimationState.sleeping : _idleMoodAnim();
     await _saveCurrent();
   }
 
@@ -179,6 +206,7 @@ class PetStateNotifier extends StateNotifier<PetState> {
     );
     await _repo.save(pet);
     await switchActivePet(pet.id);
+    _dogAnimState.state = DogAnimationState.happy;
     return true;
   }
 

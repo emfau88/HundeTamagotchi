@@ -1,6 +1,7 @@
 import 'package:dogtamagotchi/core/providers.dart';
 import 'package:dogtamagotchi/features/pet/models/dog_breed.dart';
 import 'package:dogtamagotchi/features/pet/models/pet.dart';
+import 'package:dogtamagotchi/features/pet/state/dog_animation_state.dart';
 import 'package:dogtamagotchi/features/pet/state/pet_state.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
@@ -427,7 +428,7 @@ class _RenameButton extends ConsumerWidget {
 }
 
 // ── DOG VIEWPORT ─────────────────────────────────────────────────
-class _DogViewport extends StatelessWidget {
+class _DogViewport extends ConsumerWidget {
   const _DogViewport({required this.pet});
 
   final PetState pet;
@@ -450,7 +451,7 @@ class _DogViewport extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 20),
       height: 220,
@@ -495,6 +496,10 @@ class _DogViewport extends StatelessWidget {
                 ),
               ),
             ),
+
+            _MoodAtmosphere(mood: pet.mood),
+
+            _NightOverlay(),
 
             // Dog
             Positioned(
@@ -579,16 +584,152 @@ class _BreathingDogState extends ConsumerState<_BreathingDog> with SingleTickerP
 
   @override
   Widget build(BuildContext context) {
-    final trigger = ref.watch(dogAnimationTriggerProvider);
-    return ScaleTransition(
-      scale: Tween<double>(begin: 0.95, end: 1.05).animate(
+    final animState = ref.watch(dogAnimationStateProvider);
+
+    Duration base = const Duration(milliseconds: 1800);
+    double begin = 0.97;
+    double end = 1.03;
+    double rotation = 0;
+
+    switch (animState) {
+      case DogAnimationState.sleeping:
+        base = const Duration(milliseconds: 3000);
+        begin = 0.98;
+        end = 1.02;
+        rotation = 0.09;
+        break;
+      case DogAnimationState.happy:
+        base = const Duration(milliseconds: 1200);
+        begin = 0.96;
+        end = 1.05;
+        rotation = 0.05;
+        break;
+      case DogAnimationState.sad:
+        begin = 0.96;
+        end = 1.01;
+        break;
+      default:
+        break;
+    }
+
+    Widget dog = ScaleTransition(
+      scale: Tween<double>(begin: begin, end: end).animate(
         CurvedAnimation(parent: _controller, curve: Curves.easeInOut),
       ),
-      child: Text(_emoji, style: const TextStyle(fontSize: 72))
-          .animate(key: ValueKey('dog-bounce-$trigger'))
-          .scale(begin: const Offset(1, 1), end: const Offset(1.25, 1.25), duration: 175.ms, curve: Curves.elasticOut)
+      child: Transform.rotate(
+        angle: rotation,
+        child: Text(_emoji, style: const TextStyle(fontSize: 72)),
+      ),
+    );
+
+    if (animState == DogAnimationState.eating) {
+      dog = dog
+          .animate(key: const ValueKey('eat'))
+          .moveY(begin: 0, end: -10, duration: 150.ms)
           .then()
-          .scale(begin: const Offset(1.25, 1.25), end: const Offset(1, 1), duration: 175.ms, curve: Curves.elasticOut),
+          .moveY(begin: -10, end: 0, duration: 150.ms)
+          .then()
+          .moveY(begin: 0, end: -10, duration: 150.ms)
+          .then()
+          .moveY(begin: -10, end: 0, duration: 150.ms);
+    } else if (animState == DogAnimationState.jumping) {
+      dog = dog
+          .animate(key: const ValueKey('jump'))
+          .scaleXY(begin: 1.0, end: 1.2, duration: 120.ms)
+          .then()
+          .scaleXY(begin: 1.2, end: 0.9, duration: 120.ms)
+          .moveY(begin: 0, end: -30, duration: 180.ms, curve: Curves.elasticOut)
+          .then()
+          .moveY(begin: -30, end: 0, duration: 180.ms, curve: Curves.elasticOut);
+    } else if (animState == DogAnimationState.petting) {
+      dog = dog
+          .animate(key: const ValueKey('pet'))
+          .rotate(begin: -0.14, end: 0.14, duration: 150.ms)
+          .then()
+          .rotate(begin: 0.14, end: 0, duration: 150.ms);
+    } else if (animState == DogAnimationState.bathing) {
+      dog = dog
+          .animate(key: const ValueKey('bath'))
+          .rotate(begin: -0.18, end: 0.18, duration: 100.ms)
+          .then()
+          .rotate(begin: 0.18, end: -0.18, duration: 100.ms)
+          .then()
+          .rotate(begin: -0.18, end: 0, duration: 100.ms);
+    }
+
+    if (_controller.duration != base) {
+      _controller.duration = base;
+      _controller.repeat(reverse: true);
+    }
+    return dog;
+  }
+}
+
+class _MoodAtmosphere extends StatelessWidget {
+  const _MoodAtmosphere({required this.mood});
+
+  final String mood;
+
+  @override
+  Widget build(BuildContext context) {
+    if (mood == 'happy') {
+      return Positioned.fill(
+        child: IgnorePointer(
+          child: Align(
+            alignment: Alignment.topCenter,
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+              children: List.generate(
+                3,
+                (i) => Text('✨', style: const TextStyle(fontSize: 16))
+                    .animate(onPlay: (c) => c.repeat())
+                    .fadeIn(delay: (i * 180).ms, duration: 600.ms)
+                    .then()
+                    .fadeOut(duration: 900.ms),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+    if (mood == 'sleeping') {
+      return const Positioned(top: 8, right: 14, child: _ZzzOverlay());
+    }
+    if (mood == 'hungry') {
+      return Positioned(
+        top: 14,
+        left: 0,
+        right: 0,
+        child: const Text('🦴', textAlign: TextAlign.center)
+            .animate(onPlay: (c) => c.repeat())
+            .moveX(begin: -70, end: 70, duration: 2200.ms, curve: Curves.easeInOut)
+            .fadeIn(duration: 300.ms)
+            .then()
+            .fadeOut(duration: 400.ms),
+      );
+    }
+    return const SizedBox.shrink();
+  }
+}
+
+class _NightOverlay extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final h = DateTime.now().hour;
+    final isNight = h >= 20 || h < 7;
+    if (!isNight) return const SizedBox.shrink();
+    return Positioned.fill(
+      child: IgnorePointer(
+        child: Container(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [Colors.black.withValues(alpha: 0.15), Colors.black.withValues(alpha: 0.08)],
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
@@ -611,8 +752,9 @@ class _FloatingDogEffect extends ConsumerWidget {
               padding: const EdgeInsets.symmetric(horizontal: 8),
               child: Text(event.emoji, style: const TextStyle(fontSize: 24))
                   .animate(key: ValueKey('fx-${event.id}-$index'))
-                  .moveY(begin: 10, end: -22, duration: 650.ms, curve: Curves.easeOut)
-                  .fadeIn(duration: 120.ms)
+                  .moveY(begin: 10, end: -60, duration: 800.ms, curve: Curves.easeOut)
+                  .moveX(begin: 0, end: (index.isEven ? -12 : 12).toDouble(), duration: 800.ms, curve: Curves.easeOut)
+                  .fadeIn(delay: (index * 100).ms, duration: 120.ms)
                   .then()
                   .fadeOut(duration: 530.ms),
             );
@@ -739,7 +881,7 @@ class _StatBars extends StatelessWidget {
   }
 }
 
-class _StatBar extends StatelessWidget {
+class _StatBar extends StatefulWidget {
   const _StatBar({
     required this.label,
     required this.icon,
@@ -750,9 +892,28 @@ class _StatBar extends StatelessWidget {
   final String icon;
   final double value;
 
+  @override
+  State<_StatBar> createState() => _StatBarState();
+}
+
+class _StatBarState extends State<_StatBar> {
+  double _prev = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _prev = widget.value;
+  }
+
+  @override
+  void didUpdateWidget(covariant _StatBar oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _prev = oldWidget.value;
+  }
+
   Color get _barColor {
-    if (value > 60) return Colors.green;
-    if (value >= 30) return Colors.orange;
+    if (widget.value > 60) return Colors.green;
+    if (widget.value >= 30) return Colors.orange;
     return Colors.red;
   }
 
@@ -762,9 +923,10 @@ class _StatBar extends StatelessWidget {
       children: [
         SizedBox(
           width: 28,
-          child: Text(icon, style: const TextStyle(fontSize: 18)),
+          child: Text(widget.icon, style: const TextStyle(fontSize: 18)),
         ),
         const SizedBox(width: 6),
+        if (widget.label == 'Hygiene' && widget.value < 40) const Text('💩'),
         Expanded(
           child: Container(
             height: 16,
@@ -772,20 +934,28 @@ class _StatBar extends StatelessWidget {
               borderRadius: BorderRadius.circular(8),
               border: Border.all(color: _kDark, width: 1.5),
             ),
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(8),
-              child: TweenAnimationBuilder<double>(
-                tween: Tween<double>(begin: 0, end: (value / 100).clamp(0.0, 1.0)),
-                duration: const Duration(milliseconds: 400),
-                curve: Curves.easeOut,
-                builder: (context, animatedValue, _) {
-                  return LinearProgressIndicator(
-                    value: animatedValue,
-                    minHeight: 16,
-                    backgroundColor: Colors.grey.shade200,
-                    valueColor: AlwaysStoppedAnimation<Color>(_barColor),
-                  );
-                },
+            child: AnimatedOpacity(
+              duration: const Duration(milliseconds: 500),
+              opacity: widget.value < 30 ? 0.65 : 1.0,
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(8),
+                child: TweenAnimationBuilder<double>(
+                  tween: Tween<double>(begin: 0, end: (widget.value / 100).clamp(0.0, 1.0)),
+                  duration: const Duration(milliseconds: 400),
+                  curve: Curves.easeOut,
+                  builder: (context, animatedValue, _) {
+                    final grew = widget.value > _prev;
+                    return Container(
+                      color: grew ? Colors.green.withValues(alpha: 0.18) : null,
+                      child: LinearProgressIndicator(
+                        value: animatedValue,
+                        minHeight: 16,
+                        backgroundColor: Colors.grey.shade200,
+                        valueColor: AlwaysStoppedAnimation<Color>(_barColor),
+                      ),
+                    );
+                  },
+                ),
               ),
             ),
           ),
@@ -794,7 +964,7 @@ class _StatBar extends StatelessWidget {
         SizedBox(
           width: 36,
           child: Text(
-            '${value.toInt()}',
+            '${widget.value.toInt()}',
             style: const TextStyle(
               fontSize: 12,
               fontWeight: FontWeight.w700,
@@ -840,7 +1010,7 @@ class _ActionButtons extends ConsumerWidget {
                 color: const Color(0xFFfab1a0),
                 onTap: sleeping ? null : () async {
                   await notifier.feed();
-                  triggerDogFx('🍖');
+                  triggerDogFx('🍖', count: 2);
                 },
               ),
               const SizedBox(width: 10),
@@ -850,7 +1020,7 @@ class _ActionButtons extends ConsumerWidget {
                 color: _kMint,
                 onTap: sleeping ? null : () async {
                   await notifier.play();
-                  triggerDogFx('🎾');
+                  triggerDogFx('⭐', count: 2);
                   final trigger = ref.read(dogAnimationTriggerProvider.notifier);
                   await Future<void>.delayed(const Duration(milliseconds: 180));
                   trigger.state = trigger.state + 1;
