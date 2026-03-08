@@ -1,0 +1,610 @@
+import 'package:dogtamagotchi/core/providers.dart';
+import 'package:dogtamagotchi/features/pet/models/dog_breed.dart';
+import 'package:dogtamagotchi/features/pet/state/pet_state.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_animate/flutter_animate.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+// ── COLOURS (aus Spec Section 5.1) ──────────────────────────────
+const _kDark = Color(0xFF2d3436);
+const _kAccent = Color(0xFFe17055);
+const _kYellow = Color(0xFFfdcb6e);
+const _kMint = Color(0xFF55efc4);
+const _kBlue = Color(0xFF74b9ff);
+const _kPink = Color(0xFFfd79a8);
+const _kCyan = Color(0xFF81ecec);
+const _kLavender = Color(0xFFa29bfe);
+const _kFloorRed = Color(0xFFd63031);
+const _kBgStart = Color(0xFFffeaa7);
+const _kBgMid = Color(0xFFfab1a0);
+const _kBgEnd = Color(0xFFfd79a8);
+
+class DogHomeScreen extends ConsumerWidget {
+  const DogHomeScreen({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final pet = ref.watch(petStateProvider);
+
+    return Scaffold(
+      body: Container(
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [_kBgStart, _kBgMid, _kBgEnd],
+          ),
+        ),
+        child: SafeArea(
+          child: Center(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 12),
+              child: _GameCard(pet: pet),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// ── GAME CARD ────────────────────────────────────────────────────
+class _GameCard extends ConsumerWidget {
+  const _GameCard({required this.pet});
+
+  final PetState pet;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(30),
+        border: Border.all(color: _kDark, width: 4),
+        boxShadow: const [
+          BoxShadow(color: Colors.black26, blurRadius: 24, offset: Offset(0, 8)),
+        ],
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          _CardHeader(petName: pet.name, breed: pet.breed),
+          _DogViewport(pet: pet),
+          const SizedBox(height: 12),
+          _StatusText(pet: pet),
+          const SizedBox(height: 12),
+          _StatBars(pet: pet),
+          const SizedBox(height: 16),
+          _ActionButtons(pet: pet),
+          const SizedBox(height: 20),
+        ],
+      ),
+    );
+  }
+}
+
+// ── HEADER ───────────────────────────────────────────────────────
+class _CardHeader extends StatelessWidget {
+  const _CardHeader({required this.petName, required this.breed});
+
+  final String petName;
+  final DogBreed breed;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 20, 20, 4),
+      child: Column(
+        children: [
+          Text(
+            '🐾 ${breed.displayName} Buddy',
+            style: const TextStyle(
+              fontFamily: null,
+              fontSize: 26,
+              fontWeight: FontWeight.bold,
+              color: _kDark,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            petName,
+            style: TextStyle(
+              fontFamily: null,
+              fontSize: 20,
+              color: breed.accent,
+            ),
+          ).animate().fadeIn(duration: 300.ms),
+        ],
+      ),
+    );
+  }
+}
+
+// ── DOG VIEWPORT ─────────────────────────────────────────────────
+class _DogViewport extends StatelessWidget {
+  const _DogViewport({required this.pet});
+
+  final PetState pet;
+
+  Color get _roomColor {
+    switch (pet.mood) {
+      case 'sleeping':
+        return const Color(0xFF636e72);
+      case 'hungry':
+        return const Color(0xFFfdcb6e);
+      case 'sad':
+        return const Color(0xFF74b9ff);
+      case 'sick':
+        return const Color(0xFF55efc4);
+      case 'happy':
+        return const Color(0xFF81ecec);
+      default:
+        return const Color(0xFF74b9ff);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      margin: const EdgeInsets.symmetric(horizontal: 20),
+      height: 220,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: _kDark, width: 4),
+      ),
+      clipBehavior: Clip.hardEdge,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 500),
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [_roomColor.withValues(alpha: 0.6), _roomColor],
+          ),
+        ),
+        child: Stack(
+          children: [
+            // Floor
+            Positioned(
+              bottom: 0,
+              left: 0,
+              right: 0,
+              child: Container(
+                height: 60,
+                decoration: const BoxDecoration(
+                  color: _kFloorRed,
+                  border: Border(top: BorderSide(color: _kDark, width: 3)),
+                ),
+                child: Center(
+                  child: Container(
+                    margin: const EdgeInsets.symmetric(vertical: 8, horizontal: 20),
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(color: _kDark, width: 2),
+                      gradient: const LinearGradient(
+                        colors: [_kYellow, _kAccent, _kYellow, _kAccent],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+
+            // Dog
+            Positioned(
+              bottom: 48,
+              left: 0,
+              right: 0,
+              child: Center(child: _BreathingDog(mood: pet.mood, breed: pet.breed)),
+            ),
+
+            // Level badge
+            Positioned(
+              top: 10,
+              left: 10,
+              child: _LevelBadge(),
+            ),
+
+            // ZZZ overlay when sleeping
+            if (pet.isSleeping)
+              Positioned(
+                top: 20,
+                right: 30,
+                child: const _ZzzOverlay(),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// ── BREATHING DOG ────────────────────────────────────────────────
+// Übernommen 1:1 aus app.dart — gleiche AnimationController-Logik
+class _BreathingDog extends StatefulWidget {
+  const _BreathingDog({required this.mood, required this.breed});
+
+  final String mood;
+  final DogBreed breed;
+
+  @override
+  State<_BreathingDog> createState() => _BreathingDogState();
+}
+
+class _BreathingDogState extends State<_BreathingDog> with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+
+  String get _emoji => widget.breed.baseEmoji;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: Duration(
+        milliseconds: widget.mood == 'sleeping' ? 2000 : 1300,
+      ),
+    )..repeat(reverse: true);
+  }
+
+  @override
+  void didUpdateWidget(_BreathingDog old) {
+    super.didUpdateWidget(old);
+    // Schlafen = langsameres Atmen
+    if (old.mood != widget.mood) {
+      _controller.duration = Duration(
+        milliseconds: widget.mood == 'sleeping' ? 2000 : 1300,
+      );
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ScaleTransition(
+      scale: Tween<double>(begin: 0.95, end: 1.05).animate(
+        CurvedAnimation(parent: _controller, curve: Curves.easeInOut),
+      ),
+      child: Text(_emoji, style: const TextStyle(fontSize: 72)),
+    );
+  }
+}
+
+// ── LEVEL BADGE ──────────────────────────────────────────────────
+class _LevelBadge extends ConsumerWidget {
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    // Einfache Level-Formel: Level = 1 + (XP / 150) — XP noch nicht im State,
+    // Platzhalter Level 1 bis XP-System ergänzt wird
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      decoration: BoxDecoration(
+        color: _kYellow,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: _kDark, width: 2),
+        boxShadow: const [BoxShadow(color: Colors.black26, blurRadius: 4, offset: Offset(0, 2))],
+      ),
+      child: const Text(
+        'Level 1',
+        style: TextStyle(
+          fontFamily: null,
+          fontSize: 14,
+          color: _kDark,
+        ),
+      ),
+    );
+  }
+}
+
+// ── ZZZ OVERLAY ──────────────────────────────────────────────────
+class _ZzzOverlay extends StatelessWidget {
+  const _ZzzOverlay();
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        const Text('z', style: TextStyle(fontSize: 18, color: Colors.white70))
+            .animate(onPlay: (c) => c.repeat())
+            .fadeIn(duration: 600.ms)
+            .then()
+            .fadeOut(duration: 600.ms),
+        const Text('Z', style: TextStyle(fontSize: 26, color: Colors.white))
+            .animate(onPlay: (c) => c.repeat())
+            .fadeIn(delay: 400.ms, duration: 600.ms)
+            .then()
+            .fadeOut(duration: 600.ms),
+      ],
+    );
+  }
+}
+
+// ── STATUS TEXT ──────────────────────────────────────────────────
+class _StatusText extends ConsumerWidget {
+  const _StatusText({required this.pet});
+
+  final PetState pet;
+
+  String get _message {
+    switch (pet.mood) {
+      case 'sleeping':
+        return '💤 ${pet.name} schläft fest...';
+      case 'hungry':
+        return '🍖 ${pet.name} hat Hunger!';
+      case 'sad':
+        return '🥺 ${pet.name} ist einsam...';
+      case 'tired':
+        return '😪 ${pet.name} ist müde...';
+      case 'sick':
+        return '🤢 ${pet.name} fühlt sich nicht gut!';
+      case 'happy':
+        return '❤️ ${pet.name} ist glücklich!';
+      default:
+        return '🐾 ${pet.name} freut sich, dich zu sehen!';
+    }
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 20),
+      child: Text(
+        _message,
+        textAlign: TextAlign.center,
+        style: const TextStyle(
+          fontSize: 15,
+          fontWeight: FontWeight.w700,
+          color: _kDark,
+        ),
+      ).animate(key: ValueKey(pet.mood)).fadeIn(duration: 300.ms),
+    );
+  }
+}
+
+// ── STAT BARS ────────────────────────────────────────────────────
+class _StatBars extends StatelessWidget {
+  const _StatBars({required this.pet});
+
+  final PetState pet;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 20),
+      child: Column(
+        children: [
+          _StatBar(label: 'Hunger', icon: '🍖', value: pet.hunger, color: _kAccent),
+          const SizedBox(height: 8),
+          _StatBar(label: 'Happy', icon: '❤️', value: pet.happiness, color: Colors.redAccent),
+          const SizedBox(height: 8),
+          _StatBar(label: 'Energy', icon: '⚡', value: pet.energy, color: _kYellow),
+          const SizedBox(height: 8),
+          _StatBar(label: 'Hygiene', icon: '🚿', value: pet.hygiene, color: _kCyan),
+        ],
+      ),
+    );
+  }
+}
+
+class _StatBar extends StatelessWidget {
+  const _StatBar({
+    required this.label,
+    required this.icon,
+    required this.value,
+    required this.color,
+  });
+
+  final String label;
+  final String icon;
+  final double value;
+  final Color color;
+
+  Color get _barColor {
+    if (value > 60) return color;
+    if (value > 30) return Colors.orange;
+    return Colors.red;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        SizedBox(
+          width: 28,
+          child: Text(icon, style: const TextStyle(fontSize: 18)),
+        ),
+        const SizedBox(width: 6),
+        Expanded(
+          child: Container(
+            height: 16,
+            decoration: BoxDecoration(
+              color: Colors.grey.shade200,
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: _kDark, width: 1.5),
+            ),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(6),
+              child: AnimatedFractionallySizedBox(
+                duration: const Duration(milliseconds: 400),
+                curve: Curves.easeOut,
+                widthFactor: (value / 100).clamp(0.0, 1.0),
+                child: Container(color: _barColor),
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(width: 8),
+        SizedBox(
+          width: 36,
+          child: Text(
+            '${value.toInt()}',
+            style: const TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+              color: _kDark,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+// ── ACTION BUTTONS ───────────────────────────────────────────────
+class _ActionButtons extends ConsumerWidget {
+  const _ActionButtons({required this.pet});
+
+  final PetState pet;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final notifier = ref.read(petStateProvider.notifier);
+    final sleeping = pet.isSleeping;
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      child: Column(
+        children: [
+          Row(
+            children: [
+              _ActionBtn(
+                label: 'FEED',
+                icon: '🍖',
+                color: const Color(0xFFfab1a0),
+                onTap: sleeping ? null : () => notifier.feed(),
+              ),
+              const SizedBox(width: 10),
+              _ActionBtn(
+                label: 'PLAY',
+                icon: '🎾',
+                color: _kMint,
+                onTap: sleeping ? null : () => notifier.play(),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              _ActionBtn(
+                label: sleeping ? 'WAKE UP' : 'SLEEP',
+                icon: sleeping ? '☀️' : 'ZZZ',
+                color: _kBlue,
+                onTap: sleeping ? () => notifier.wakeUp() : () => notifier.startSleep(),
+              ),
+              const SizedBox(width: 10),
+              _ActionBtn(
+                label: 'BATH',
+                icon: '🚿',
+                color: _kCyan,
+                onTap: sleeping ? null : () => notifier.bath(),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              _ActionBtn(
+                label: 'PET',
+                icon: '🤝',
+                color: _kLavender,
+                onTap: sleeping ? null : () => notifier.petDog(),
+              ),
+              const SizedBox(width: 10),
+              _ActionBtn(
+                label: 'CATCH!',
+                icon: '⚽',
+                color: _kPink,
+                onTap: sleeping
+                    ? null
+                    : () {
+                        // TODO: Catch-Minigame Screen
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(content: Text('Catch-Minigame — coming soon!')),
+                        );
+                      },
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ActionBtn extends StatefulWidget {
+  const _ActionBtn({
+    required this.label,
+    required this.icon,
+    required this.color,
+    required this.onTap,
+  });
+
+  final String label;
+  final String icon;
+  final Color color;
+  final VoidCallback? onTap;
+
+  @override
+  State<_ActionBtn> createState() => _ActionBtnState();
+}
+
+class _ActionBtnState extends State<_ActionBtn> {
+  bool _pressed = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final disabled = widget.onTap == null;
+
+    return Expanded(
+      child: GestureDetector(
+        onTapDown: disabled ? null : (_) => setState(() => _pressed = true),
+        onTapUp: disabled
+            ? null
+            : (_) {
+                setState(() => _pressed = false);
+                widget.onTap?.call();
+              },
+        onTapCancel: () => setState(() => _pressed = false),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 80),
+          transform: Matrix4.translationValues(0, _pressed ? 4 : 0, 0),
+          decoration: BoxDecoration(
+            color: disabled ? Colors.grey.shade300 : widget.color,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: _kDark, width: 3),
+            boxShadow: disabled
+                ? []
+                : [
+                    BoxShadow(
+                      color: _kDark,
+                      offset: Offset(0, _pressed ? 0 : 4),
+                    ),
+                  ],
+          ),
+          padding: const EdgeInsets.symmetric(vertical: 14),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Text(widget.icon, style: const TextStyle(fontSize: 18)),
+              const SizedBox(width: 6),
+              Text(
+                widget.label,
+                style: TextStyle(
+                  fontFamily: null,
+                  fontSize: 16,
+                  color: disabled ? Colors.grey : _kDark,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
