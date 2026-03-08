@@ -2,8 +2,9 @@
 
 import 'dart:async';
 
-import 'package:dogtamagotchi/features/pet/data/pet_local_data_source.dart';
 import 'package:dogtamagotchi/features/pet/data/pet_remote_sync_service.dart';
+import 'package:dogtamagotchi/features/pet/data/pet_repository.dart';
+import 'package:dogtamagotchi/features/pet/models/pet.dart';
 import 'package:dogtamagotchi/features/pet/state/pet_state.dart';
 import 'package:dogtamagotchi/features/pet/state/sync_status.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -19,23 +20,33 @@ const _energyGainSleepPerMin = 4.0;
 const _maxOfflineMinutes = 240.0;
 
 class PetStateNotifier extends StateNotifier<PetState> {
-  PetStateNotifier(this._local, this._remote, this._syncStatus) : super(PetState.initial()) {
+  PetStateNotifier(
+    this._repo,
+    this._remote,
+    this._syncStatus,
+    this._activePetId,
+    this._initialActivePetId,
+  ) : super(PetState.initial()) {
     _bootstrap();
   }
 
-  final PetLocalDataSource _local;
+  final PetRepository _repo;
   final PetRemoteSyncService _remote; // bleibt als Stub, wird nicht genutzt
   final StateController<SyncStatus> _syncStatus;
+  final StateController<String?> _activePetId;
+  final String? _initialActivePetId;
 
   Timer? _ticker;
+  late String _currentPetId;
 
   // ── INIT ────────────────────────────────────────────────────────
   Future<void> _bootstrap() async {
-    final saved = _local.readPetState();
-    if (saved != null) {
-      state = _applyOfflineDecay(saved);
-    }
-    await _local.writePetState(state);
+    final activePet = _repo.getActive(activeId: _initialActivePetId);
+    _currentPetId = activePet.id;
+    _activePetId.state = activePet.id;
+
+    state = _applyOfflineDecay(activePet.state);
+    await _saveCurrent();
     _syncStatus.state = SyncStatus.idle;
     _startTicker();
   }
@@ -69,7 +80,7 @@ class PetStateNotifier extends StateNotifier<PetState> {
     state = state.copyWith(
       lastUpdatedEpochMs: DateTime.now().millisecondsSinceEpoch,
     );
-    await _local.writePetState(state);
+    await _saveCurrent();
   }
 
   // ── DECAY CORE ──────────────────────────────────────────────────
@@ -101,7 +112,7 @@ class PetStateNotifier extends StateNotifier<PetState> {
       happiness: (state.happiness + 5).clamp(0.0, 100.0),
       lastUpdatedEpochMs: DateTime.now().millisecondsSinceEpoch,
     );
-    await _local.writePetState(state);
+    await _saveCurrent();
   }
 
   Future<void> play() async {
@@ -113,7 +124,7 @@ class PetStateNotifier extends StateNotifier<PetState> {
       energy: (state.energy - 15).clamp(0.0, 100.0),
       lastUpdatedEpochMs: DateTime.now().millisecondsSinceEpoch,
     );
-    await _local.writePetState(state);
+    await _saveCurrent();
   }
 
   Future<void> startSleep() async {
@@ -123,7 +134,7 @@ class PetStateNotifier extends StateNotifier<PetState> {
       isSleeping: true,
       lastUpdatedEpochMs: DateTime.now().millisecondsSinceEpoch,
     );
-    await _local.writePetState(state);
+    await _saveCurrent();
   }
 
   Future<void> wakeUp() async {
@@ -133,7 +144,7 @@ class PetStateNotifier extends StateNotifier<PetState> {
       isSleeping: false,
       lastUpdatedEpochMs: DateTime.now().millisecondsSinceEpoch,
     );
-    await _local.writePetState(state);
+    await _saveCurrent();
   }
 
   Future<void> bath() async {
@@ -144,7 +155,7 @@ class PetStateNotifier extends StateNotifier<PetState> {
       happiness: (state.happiness + 5).clamp(0.0, 100.0),
       lastUpdatedEpochMs: DateTime.now().millisecondsSinceEpoch,
     );
-    await _local.writePetState(state);
+    await _saveCurrent();
   }
 
   Future<void> petDog() async {
@@ -154,7 +165,7 @@ class PetStateNotifier extends StateNotifier<PetState> {
       happiness: (state.happiness + 10).clamp(0.0, 100.0),
       lastUpdatedEpochMs: DateTime.now().millisecondsSinceEpoch,
     );
-    await _local.writePetState(state);
+    await _saveCurrent();
   }
 
   Future<void> rename(String newName) async {
@@ -162,6 +173,10 @@ class PetStateNotifier extends StateNotifier<PetState> {
       name: newName,
       lastUpdatedEpochMs: DateTime.now().millisecondsSinceEpoch,
     );
-    await _local.writePetState(state);
+    await _saveCurrent();
+  }
+
+  Future<void> _saveCurrent() async {
+    await _repo.save(Pet(id: _currentPetId, state: state));
   }
 }
