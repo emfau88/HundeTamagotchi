@@ -1,5 +1,6 @@
 import 'package:dogtamagotchi/core/providers.dart';
 import 'package:dogtamagotchi/features/pet/models/dog_breed.dart';
+import 'package:dogtamagotchi/features/pet/models/pet.dart';
 import 'package:dogtamagotchi/features/pet/state/pet_state.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
@@ -25,6 +26,9 @@ class DogHomeScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final pet = ref.watch(petStateProvider);
+    final notifier = ref.read(petStateProvider.notifier);
+    final activePetId = ref.watch(activePetIdProvider);
+    final pets = notifier.pets;
 
     return Scaffold(
       body: Container(
@@ -39,7 +43,7 @@ class DogHomeScreen extends ConsumerWidget {
           child: Center(
             child: SingleChildScrollView(
               padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 12),
-              child: _GameCard(pet: pet),
+              child: _GameCard(pet: pet, pets: pets, activePetId: activePetId),
             ),
           ),
         ),
@@ -50,9 +54,11 @@ class DogHomeScreen extends ConsumerWidget {
 
 // ── GAME CARD ────────────────────────────────────────────────────
 class _GameCard extends ConsumerWidget {
-  const _GameCard({required this.pet});
+  const _GameCard({required this.pet, required this.pets, required this.activePetId});
 
   final PetState pet;
+  final List<Pet> pets;
+  final String? activePetId;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -69,6 +75,7 @@ class _GameCard extends ConsumerWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           _CardHeader(petName: pet.name, breed: pet.breed),
+          _PetSwitcher(pets: pets, activePetId: activePetId),
           _DogViewport(pet: pet),
           const SizedBox(height: 12),
           _StatusText(pet: pet),
@@ -106,16 +113,315 @@ class _CardHeader extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 4),
-          Text(
-            petName,
-            style: TextStyle(
-              fontFamily: null,
-              fontSize: 20,
-              color: breed.accent,
-            ),
-          ).animate().fadeIn(duration: 300.ms),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Flexible(
+                child: Text(
+                  petName,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontFamily: null,
+                    fontSize: 20,
+                    color: breed.accent,
+                  ),
+                ).animate().fadeIn(duration: 300.ms),
+              ),
+              const SizedBox(width: 6),
+              _RenameButton(currentName: petName),
+            ],
+          ),
         ],
       ),
+    );
+  }
+}
+
+
+class _PetSwitcher extends ConsumerWidget {
+  const _PetSwitcher({required this.pets, required this.activePetId});
+
+  final List<Pet> pets;
+  final String? activePetId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final notifier = ref.read(petStateProvider.notifier);
+
+    return SizedBox(
+      height: 92,
+      child: ListView.separated(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        scrollDirection: Axis.horizontal,
+        itemCount: pets.length + 1,
+        separatorBuilder: (_, index) => const SizedBox(width: 10),
+        itemBuilder: (context, index) {
+          if (index == pets.length) {
+            final atMax = pets.length >= 3;
+            return _AddPetCard(
+              disabled: atMax,
+              onTap: () {
+                if (atMax) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text('Max 3 dogs')),
+                  );
+                  return;
+                }
+                _openAdoptSheet(context, ref);
+              },
+            );
+          }
+
+          final p = pets[index];
+          final st = p.state;
+          final isActive = p.id == activePetId;
+          return GestureDetector(
+            onTap: () => notifier.switchActivePet(p.id),
+            onLongPress: isActive
+                ? null
+                : () async {
+                    final ok = await showDialog<bool>(
+                          context: context,
+                          builder: (_) => AlertDialog(
+                            title: const Text('Delete dog?'),
+                            content: Text(
+                              'Are you sure you want to say goodbye to ${st.name}? This cannot be undone.',
+                            ),
+                            actions: [
+                              TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
+                              FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Delete')),
+                            ],
+                          ),
+                        ) ??
+                        false;
+                    if (!ok) return;
+                    final deleted = await notifier.deletePet(p.id);
+                    if (!deleted && context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(content: Text('At least 1 dog required')),
+                      );
+                    }
+                  },
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 180),
+              width: isActive ? 124 : 112,
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: isActive ? st.breed.accent : _kDark, width: isActive ? 3 : 2),
+              ),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Text(st.breed.baseEmoji, style: const TextStyle(fontSize: 22)),
+                  const SizedBox(height: 4),
+                  Text(
+                    st.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+                  ),
+                  const SizedBox(height: 4),
+                  Container(
+                    width: 9,
+                    height: 9,
+                    decoration: BoxDecoration(
+                      color: _moodDotColor(st.mood),
+                      shape: BoxShape.circle,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _AddPetCard extends StatelessWidget {
+  const _AddPetCard({required this.onTap, required this.disabled});
+
+  final VoidCallback onTap;
+  final bool disabled;
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        width: 96,
+        decoration: BoxDecoration(
+          color: disabled ? Colors.grey.shade300 : Colors.white,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: _kDark, width: 2),
+        ),
+        child: const Center(
+          child: Text('+', style: TextStyle(fontSize: 30, fontWeight: FontWeight.bold)),
+        ),
+      ),
+    );
+  }
+}
+
+Color _moodDotColor(String mood) {
+  switch (mood) {
+    case 'happy':
+      return Colors.green;
+    case 'sad':
+      return Colors.blueGrey;
+    case 'hungry':
+      return Colors.orange;
+    case 'tired':
+      return Colors.deepPurple;
+    case 'sleeping':
+      return Colors.indigo;
+    case 'sick':
+      return Colors.teal;
+    default:
+      return Colors.grey;
+  }
+}
+
+Future<void> _openAdoptSheet(BuildContext context, WidgetRef ref) async {
+  DogBreed? breed;
+  final nameCtrl = TextEditingController();
+
+  await showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    useSafeArea: true,
+    builder: (ctx) {
+      int step = 0;
+      return StatefulBuilder(
+        builder: (ctx, setModal) {
+          if (step == 0) {
+            final breeds = DogBreed.values;
+            return Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Text('Choose Breed', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+                  const SizedBox(height: 12),
+                  ...breeds.map((b) => ListTile(
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                        tileColor: Colors.white,
+                        leading: Text(b.baseEmoji, style: const TextStyle(fontSize: 28)),
+                        title: Text(b.displayName),
+                        subtitle: Text(_breedDesc(b)),
+                        onTap: () {
+                          breed = b;
+                          setModal(() => step = 1);
+                        },
+                      )),
+                ],
+              ),
+            );
+          }
+
+          if (step == 1) {
+            return Padding(
+              padding: EdgeInsets.fromLTRB(16, 16, 16, 16 + MediaQuery.of(ctx).viewInsets.bottom),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Text('Name your dog', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: nameCtrl,
+                    maxLength: 20,
+                    decoration: const InputDecoration(hintText: 'Give your pup a name...'),
+                  ),
+                  const SizedBox(height: 10),
+                  FilledButton(
+                    onPressed: () {
+                      if (nameCtrl.text.trim().isEmpty) return;
+                      setModal(() => step = 2);
+                    },
+                    child: const Text('Confirm'),
+                  ),
+                ],
+              ),
+            );
+          }
+
+          final finalName = nameCtrl.text.trim();
+          return Padding(
+            padding: const EdgeInsets.all(20),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text((breed ?? DogBreed.bulldog).baseEmoji, style: const TextStyle(fontSize: 72))
+                    .animate()
+                    .scale(begin: const Offset(0.7, 0.7), end: const Offset(1, 1), duration: 420.ms, curve: Curves.elasticOut),
+                const SizedBox(height: 10),
+                Text('$finalName is excited to meet you! 🎉'),
+                const SizedBox(height: 14),
+                FilledButton(
+                  onPressed: () async {
+                    final ok = await ref.read(petStateProvider.notifier).adoptPet(
+                          name: finalName,
+                          breed: breed ?? DogBreed.bulldog,
+                        );
+                    if (!ok && context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(content: Text('Max 3 dogs')),
+                      );
+                    }
+                    if (context.mounted) Navigator.pop(context);
+                  },
+                  child: const Text('Close'),
+                ),
+              ],
+            ),
+          );
+        },
+      );
+    },
+  );
+}
+
+String _breedDesc(DogBreed b) {
+  switch (b) {
+    case DogBreed.bulldog:
+      return 'Sturdy, goofy and always up for cuddles.';
+    case DogBreed.airedaleTerrier:
+      return 'Curious explorer with playful energy.';
+    case DogBreed.weimaraner:
+      return 'Graceful runner with a loyal heart.';
+  }
+}
+
+
+
+class _RenameButton extends ConsumerWidget {
+  const _RenameButton({required this.currentName});
+
+  final String currentName;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return GestureDetector(
+      onTap: () async {
+        final c = TextEditingController(text: currentName);
+        final val = await showDialog<String>(
+          context: context,
+          builder: (_) => AlertDialog(
+            title: const Text('Rename dog'),
+            content: TextField(controller: c, maxLength: 20),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+              FilledButton(onPressed: () => Navigator.pop(context, c.text.trim()), child: const Text('Confirm')),
+            ],
+          ),
+        );
+        if (val == null || val.isEmpty) return;
+        await ref.read(petStateProvider.notifier).rename(val);
+      },
+      child: const Icon(Icons.edit, size: 18, color: _kDark),
     );
   }
 }

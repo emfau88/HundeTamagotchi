@@ -4,19 +4,17 @@ import 'dart:async';
 
 import 'package:dogtamagotchi/features/pet/data/pet_remote_sync_service.dart';
 import 'package:dogtamagotchi/features/pet/data/pet_repository.dart';
+import 'package:dogtamagotchi/features/pet/models/dog_breed.dart';
 import 'package:dogtamagotchi/features/pet/models/pet.dart';
 import 'package:dogtamagotchi/features/pet/state/pet_state.dart';
 import 'package:dogtamagotchi/features/pet/state/sync_status.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-// Decay pro Minute — hier zentral anpassen
 const _hungerDecayPerMin = 3.0;
 const _happinessDecayPerMin = 1.5;
 const _energyDecayPerMin = 1.0;
 const _hygieneDecayPerMin = 0.5;
 const _energyGainSleepPerMin = 4.0;
-
-// Mercy-Cap: max 4 Stunden offline Decay
 const _maxOfflineMinutes = 240.0;
 
 class PetStateNotifier extends StateNotifier<PetState> {
@@ -31,7 +29,7 @@ class PetStateNotifier extends StateNotifier<PetState> {
   }
 
   final PetRepository _repo;
-  final PetRemoteSyncService _remote; // bleibt als Stub, wird nicht genutzt
+  final PetRemoteSyncService _remote;
   final StateController<SyncStatus> _syncStatus;
   final StateController<String?> _activePetId;
   final String? _initialActivePetId;
@@ -39,7 +37,8 @@ class PetStateNotifier extends StateNotifier<PetState> {
   Timer? _ticker;
   late String _currentPetId;
 
-  // ── INIT ────────────────────────────────────────────────────────
+  List<Pet> get pets => _repo.loadAll();
+
   Future<void> _bootstrap() async {
     final activePet = _repo.getActive(activeId: _initialActivePetId);
     _currentPetId = activePet.id;
@@ -64,26 +63,19 @@ class PetStateNotifier extends StateNotifier<PetState> {
     super.dispose();
   }
 
-  // ── OFFLINE DECAY ───────────────────────────────────────────────
   PetState _applyOfflineDecay(PetState saved) {
     final elapsedMs = DateTime.now().millisecondsSinceEpoch - saved.lastUpdatedEpochMs;
     final elapsedMin = (elapsedMs / 60000).clamp(0.0, _maxOfflineMinutes);
-
-    if (elapsedMin < 1) return saved; // unter 1 Minute — nichts tun
-
+    if (elapsedMin < 1) return saved;
     return _decayState(saved, elapsedMin);
   }
 
-  // ── LIVE TICK (alle 60s) ────────────────────────────────────────
   Future<void> _tick() async {
     state = _decayState(state, 1.0);
-    state = state.copyWith(
-      lastUpdatedEpochMs: DateTime.now().millisecondsSinceEpoch,
-    );
+    state = state.copyWith(lastUpdatedEpochMs: DateTime.now().millisecondsSinceEpoch);
     await _saveCurrent();
   }
 
-  // ── DECAY CORE ──────────────────────────────────────────────────
   PetState _decayState(PetState s, double minutes) {
     if (s.isSleeping) {
       return s.copyWith(
@@ -103,10 +95,8 @@ class PetStateNotifier extends StateNotifier<PetState> {
     );
   }
 
-  // ── AKTIONEN ────────────────────────────────────────────────────
   Future<void> feed() async {
     if (state.isSleeping) return;
-
     state = state.copyWith(
       hunger: (state.hunger + 35).clamp(0.0, 100.0),
       happiness: (state.happiness + 5).clamp(0.0, 100.0),
@@ -116,9 +106,7 @@ class PetStateNotifier extends StateNotifier<PetState> {
   }
 
   Future<void> play() async {
-    if (state.isSleeping) return;
-    if (state.energy < 10) return; // zu müde
-
+    if (state.isSleeping || state.energy < 10) return;
     state = state.copyWith(
       happiness: (state.happiness + 25).clamp(0.0, 100.0),
       energy: (state.energy - 15).clamp(0.0, 100.0),
@@ -129,7 +117,6 @@ class PetStateNotifier extends StateNotifier<PetState> {
 
   Future<void> startSleep() async {
     if (state.isSleeping) return;
-
     state = state.copyWith(
       isSleeping: true,
       lastUpdatedEpochMs: DateTime.now().millisecondsSinceEpoch,
@@ -139,7 +126,6 @@ class PetStateNotifier extends StateNotifier<PetState> {
 
   Future<void> wakeUp() async {
     if (!state.isSleeping) return;
-
     state = state.copyWith(
       isSleeping: false,
       lastUpdatedEpochMs: DateTime.now().millisecondsSinceEpoch,
@@ -149,7 +135,6 @@ class PetStateNotifier extends StateNotifier<PetState> {
 
   Future<void> bath() async {
     if (state.isSleeping) return;
-
     state = state.copyWith(
       hygiene: (state.hygiene + 40).clamp(0.0, 100.0),
       happiness: (state.happiness + 5).clamp(0.0, 100.0),
@@ -160,7 +145,6 @@ class PetStateNotifier extends StateNotifier<PetState> {
 
   Future<void> petDog() async {
     if (state.isSleeping) return;
-
     state = state.copyWith(
       happiness: (state.happiness + 10).clamp(0.0, 100.0),
       lastUpdatedEpochMs: DateTime.now().millisecondsSinceEpoch,
@@ -174,6 +158,36 @@ class PetStateNotifier extends StateNotifier<PetState> {
       lastUpdatedEpochMs: DateTime.now().millisecondsSinceEpoch,
     );
     await _saveCurrent();
+  }
+
+  Future<void> switchActivePet(String id) async {
+    if (id == _currentPetId) return;
+    final found = _repo.loadAll().where((p) => p.id == id).toList();
+    if (found.isEmpty) return;
+
+    _currentPetId = id;
+    _activePetId.state = id;
+    state = _applyOfflineDecay(found.first.state);
+    await _saveCurrent();
+  }
+
+  Future<bool> adoptPet({required String name, required DogBreed breed}) async {
+    if (_repo.loadAll().length >= 3) return false;
+    final pet = Pet(
+      id: 'pet_${DateTime.now().microsecondsSinceEpoch}',
+      state: PetState.initial().copyWith(name: name, breed: breed),
+    );
+    await _repo.save(pet);
+    await switchActivePet(pet.id);
+    return true;
+  }
+
+  Future<bool> deletePet(String id) async {
+    final all = _repo.loadAll();
+    if (all.length <= 1) return false;
+    if (id == _currentPetId) return false;
+    await _repo.delete(id);
+    return true;
   }
 
   Future<void> _saveCurrent() async {
