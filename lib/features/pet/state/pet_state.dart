@@ -42,6 +42,7 @@ class PetState {
     required this.xp,
     required this.level,
     required this.tricks,
+    required this.activeAccessories,
   });
 
   final String name;
@@ -55,6 +56,7 @@ class PetState {
   final int xp;
   final int level;
   final Map<String, TrickProgress> tricks;
+  final Map<String, bool> activeAccessories;
 
   double get levelProgress => (xp % 150) / 150.0;
 
@@ -81,6 +83,7 @@ class PetState {
         xp: 0,
         level: 1,
         tricks: const {},
+        activeAccessories: const {},
       );
 
   factory PetState.fromMap(Map<dynamic, dynamic> map) => PetState(
@@ -97,6 +100,8 @@ class PetState {
         level: ((map['level'] as num?) ?? 1).toInt().clamp(1, 10),
         tricks: ((map['tricks'] as Map?) ?? const {})
             .map((key, value) => MapEntry(key.toString(), TrickProgress.fromMap((value as Map?) ?? const {}))),
+        activeAccessories: ((map['activeAccessories'] as Map?) ?? const {})
+            .map((key, value) => MapEntry(key.toString(), (value as bool?) ?? false)),
       );
 
   Map<String, dynamic> toMap() => {
@@ -111,6 +116,7 @@ class PetState {
         'xp': xp,
         'level': level,
         'tricks': tricks.map((key, value) => MapEntry(key, value.toMap())),
+        'activeAccessories': activeAccessories,
       };
 
   PetState copyWith({
@@ -125,6 +131,7 @@ class PetState {
     int? xp,
     int? level,
     Map<String, TrickProgress>? tricks,
+    Map<String, bool>? activeAccessories,
   }) =>
       PetState(
         name: name ?? this.name,
@@ -138,5 +145,6 @@ class PetState {
         xp: xp ?? this.xp,
         level: level ?? this.level,
         tricks: tricks ?? this.tricks,
+        activeAccessories: activeAccessories ?? this.activeAccessories,
       );
 }
