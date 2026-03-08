@@ -1,6 +1,7 @@
 import 'package:dogtamagotchi/app.dart';
 import 'package:dogtamagotchi/core/providers.dart';
 import 'package:dogtamagotchi/features/pet/data/pet_local_data_source.dart';
+import 'package:dogtamagotchi/features/notifications/notification_service.dart';
 import 'package:dogtamagotchi/features/pet/data/pet_repository.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -15,6 +16,7 @@ Future<void> main() async {
 
   final repo = PetRepository(petsBox);
   await repo.migrateFromLegacy(legacyBox);
+  await NotificationService.instance.init();
 
   runApp(
     ProviderScope(
