@@ -1292,8 +1292,150 @@ class _ActionButtons extends ConsumerWidget {
               ),
             ],
           ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              _ActionBtn(
+                label: 'DRESS UP',
+                icon: '👗',
+                color: const Color(0xFFFFD166),
+                onTap: () {
+                  _openDressUpSheet(context, ref);
+                },
+              ),
+            ],
+          ),
         ],
       ),
+    );
+  }
+}
+
+Future<void> _openDressUpSheet(BuildContext context, WidgetRef ref) async {
+  await showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    backgroundColor: Colors.transparent,
+    builder: (_) => const _DressUpSheet(),
+  );
+}
+
+class _DressUpSheet extends ConsumerWidget {
+  const _DressUpSheet();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final pet = ref.watch(petStateProvider);
+    final notifier = ref.read(petStateProvider.notifier);
+
+    Future<void> onToggle(Accessory a) async {
+      final ok = await notifier.toggleAccessory(a.id);
+      if (!context.mounted) return;
+      if (!ok) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Unlocked at Level ${a.unlockLevel}')),
+        );
+      }
+    }
+
+    return DraggableScrollableSheet(
+      expand: false,
+      initialChildSize: 0.75,
+      minChildSize: 0.5,
+      maxChildSize: 0.92,
+      builder: (context, controller) {
+        return Container(
+          decoration: const BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+          ),
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+          child: Column(
+            children: [
+              Container(
+                width: 44,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: Colors.black26,
+                  borderRadius: BorderRadius.circular(999),
+                ),
+              ),
+              const SizedBox(height: 10),
+              const Text(
+                'Dress Up',
+                style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: _kDark),
+              ),
+              const SizedBox(height: 12),
+              Expanded(
+                child: GridView.builder(
+                  controller: controller,
+                  itemCount: accessoriesCatalog.length,
+                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: 2,
+                    mainAxisSpacing: 10,
+                    crossAxisSpacing: 10,
+                    childAspectRatio: 1.35,
+                  ),
+                  itemBuilder: (context, index) {
+                    final a = accessoriesCatalog[index];
+                    final locked = pet.level < a.unlockLevel;
+                    final active = (pet.activeAccessories[a.id] ?? false) && !locked;
+
+                    return InkWell(
+                      onTap: () => onToggle(a),
+                      borderRadius: BorderRadius.circular(14),
+                      child: Container(
+                        padding: const EdgeInsets.all(10),
+                        decoration: BoxDecoration(
+                          color: locked
+                              ? Colors.grey.shade200
+                              : (active ? const Color(0xFFE8F8F1) : Colors.white),
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(color: _kDark, width: 2),
+                        ),
+                        child: Stack(
+                          children: [
+                            if (locked)
+                              const Positioned(
+                                top: 0,
+                                right: 0,
+                                child: Icon(Icons.lock, size: 18, color: Colors.black54),
+                              ),
+                            Center(
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(a.emoji, style: const TextStyle(fontSize: 28)),
+                                  const SizedBox(height: 6),
+                                  Text(
+                                    a.name,
+                                    textAlign: TextAlign.center,
+                                    style: const TextStyle(fontWeight: FontWeight.w700, color: _kDark),
+                                  ),
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    locked
+                                        ? 'Level ${a.unlockLevel}'
+                                        : (active ? 'Active' : 'Tap to wear'),
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      color: locked ? Colors.black54 : (active ? Colors.green.shade700 : Colors.black54),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ),
+            ],
+          ),
+        );
+      },
     );
   }
 }
