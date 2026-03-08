@@ -3,6 +3,7 @@ import 'package:dogtamagotchi/features/minigame/catch_minigame_screen.dart';
 import 'package:dogtamagotchi/features/notifications/screens/notification_settings_screen.dart';
 import 'package:dogtamagotchi/features/pet/models/accessory.dart';
 import 'package:dogtamagotchi/features/pet/models/dog_breed.dart';
+import 'package:dogtamagotchi/features/pet/widgets/dog_painter_widget.dart';
 import 'package:dogtamagotchi/features/pet/models/pet.dart';
 import 'package:dogtamagotchi/features/pet/models/trick.dart';
 import 'package:dogtamagotchi/features/pet/state/dog_animation_state.dart';
@@ -35,6 +36,7 @@ class DogHomeScreen extends ConsumerStatefulWidget {
 
 class _DogHomeScreenState extends ConsumerState<DogHomeScreen> {
   int? _lastSeenLevel;
+  final GlobalKey<ParticleOverlayState> _particleKey = GlobalKey<ParticleOverlayState>();
 
   @override
   Widget build(BuildContext context) {
@@ -73,7 +75,7 @@ class _DogHomeScreenState extends ConsumerState<DogHomeScreen> {
           child: Center(
             child: SingleChildScrollView(
               padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 12),
-              child: _GameCard(pet: pet, pets: pets, activePetId: activePetId),
+              child: _GameCard(pet: pet, pets: pets, activePetId: activePetId, particleKey: _particleKey),
             ),
           ),
         ),
@@ -84,11 +86,12 @@ class _DogHomeScreenState extends ConsumerState<DogHomeScreen> {
 
 // ── GAME CARD ────────────────────────────────────────────────────
 class _GameCard extends ConsumerWidget {
-  const _GameCard({required this.pet, required this.pets, required this.activePetId});
+  const _GameCard({required this.pet, required this.pets, required this.activePetId, required this.particleKey});
 
   final PetState pet;
   final List<Pet> pets;
   final String? activePetId;
+  final GlobalKey<ParticleOverlayState> particleKey;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -110,13 +113,13 @@ class _GameCard extends ConsumerWidget {
             );
           }),
           _PetSwitcher(pets: pets, activePetId: activePetId),
-          _DogViewport(pet: pet),
+          _DogViewport(pet: pet, particleKey: particleKey),
           const SizedBox(height: 12),
           _StatusText(pet: pet),
           const SizedBox(height: 12),
           _StatBars(pet: pet),
           const SizedBox(height: 16),
-          _ActionButtons(pet: pet),
+          _ActionButtons(pet: pet, particleKey: particleKey),
           const SizedBox(height: 12),
           _XpProgressBar(pet: pet),
           const SizedBox(height: 20),
@@ -473,9 +476,10 @@ class _RenameButton extends ConsumerWidget {
 
 // ── DOG VIEWPORT ─────────────────────────────────────────────────
 class _DogViewport extends ConsumerWidget {
-  const _DogViewport({required this.pet});
+  const _DogViewport({required this.pet, required this.particleKey});
 
   final PetState pet;
+  final GlobalKey<ParticleOverlayState> particleKey;
 
   Color get _roomColor {
     switch (pet.mood) {
@@ -491,6 +495,20 @@ class _DogViewport extends ConsumerWidget {
         return const Color(0xFF81ecec);
       default:
         return const Color(0xFF74b9ff);
+    }
+  }
+
+  DogAnimationState _resolvedAnimationState(DogAnimationState action) {
+    if (action != DogAnimationState.idle) return action;
+    switch (pet.mood) {
+      case 'sleeping':
+        return DogAnimationState.sleeping;
+      case 'happy':
+        return DogAnimationState.happy;
+      case 'sad':
+        return DogAnimationState.sad;
+      default:
+        return DogAnimationState.idle;
     }
   }
 
@@ -552,7 +570,14 @@ class _DogViewport extends ConsumerWidget {
               bottom: 48,
               left: 0,
               right: 0,
-              child: Center(child: _BreathingDog(mood: pet.mood, breed: pet.breed)),
+              child: Center(
+                child: ParticleOverlay(
+                  key: particleKey,
+                  breed: pet.breed,
+                  animationState: _resolvedAnimationState(ref.watch(dogAnimationStateProvider)),
+                  isBlushing: ref.watch(dogAnimationStateProvider) == DogAnimationState.petting,
+                ),
+              ),
             ),
 
             const Positioned(
@@ -1192,9 +1217,10 @@ class _LevelUpDialog extends StatelessWidget {
 
 // ── ACTION BUTTONS ───────────────────────────────────────────────
 class _ActionButtons extends ConsumerWidget {
-  const _ActionButtons({required this.pet});
+  const _ActionButtons({required this.pet, required this.particleKey});
 
   final PetState pet;
+  final GlobalKey<ParticleOverlayState> particleKey;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -1223,6 +1249,7 @@ class _ActionButtons extends ConsumerWidget {
                 color: const Color(0xFFfab1a0),
                 onTap: sleeping ? null : () async {
                   await notifier.feed();
+                  particleKey.currentState?.showFood();
                   triggerDogFx('🍖', count: 2);
                 },
               ),
@@ -1233,6 +1260,7 @@ class _ActionButtons extends ConsumerWidget {
                 color: _kMint,
                 onTap: sleeping ? null : () async {
                   await notifier.play();
+                  particleKey.currentState?.showStars();
                   triggerDogFx('⭐', count: 2);
                   final trigger = ref.read(dogAnimationTriggerProvider.notifier);
                   await Future<void>.delayed(const Duration(milliseconds: 180));
@@ -1265,6 +1293,7 @@ class _ActionButtons extends ConsumerWidget {
                 color: _kCyan,
                 onTap: sleeping ? null : () async {
                   await notifier.bath();
+                  particleKey.currentState?.showDroplets();
                   triggerDogFx('💧');
                 },
               ),
@@ -1279,6 +1308,7 @@ class _ActionButtons extends ConsumerWidget {
                 color: _kLavender,
                 onTap: sleeping ? null : () async {
                   await notifier.petDog();
+                  particleKey.currentState?.showHearts();
                   triggerDogFx('❤️');
                 },
               ),
