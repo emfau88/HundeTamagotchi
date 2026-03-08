@@ -55,6 +55,7 @@ final petStateProvider = StateNotifierProvider<PetStateNotifier, PetState>(
     final activeId = ref.watch(activePetIdProvider);
     return PetStateNotifier(
       ref.watch(petRepositoryProvider),
+      ref.watch(petLocalDataSourceProvider),
       ref.watch(petRemoteSyncServiceProvider),
       ref.watch(petSyncStatusProvider.notifier),
       ref.watch(dogAnimationStateProvider.notifier),

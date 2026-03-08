@@ -2,6 +2,7 @@
 
 import 'dart:async';
 
+import 'package:dogtamagotchi/features/pet/data/pet_local_data_source.dart';
 import 'package:dogtamagotchi/features/pet/data/pet_remote_sync_service.dart';
 import 'package:dogtamagotchi/features/pet/data/pet_repository.dart';
 import 'package:dogtamagotchi/features/pet/models/dog_breed.dart';
@@ -24,6 +25,7 @@ enum TrickActionResult { success, sleeping, locked, lowEnergy, alreadyLearned, i
 class PetStateNotifier extends StateNotifier<PetState> {
   PetStateNotifier(
     this._repo,
+    this._local,
     this._remote,
     this._syncStatus,
     this._dogAnimState,
@@ -34,6 +36,7 @@ class PetStateNotifier extends StateNotifier<PetState> {
   }
 
   final PetRepository _repo;
+  final PetLocalDataSource _local;
   final PetRemoteSyncService _remote;
   final StateController<SyncStatus> _syncStatus;
   final StateController<DogAnimationState> _dogAnimState;
@@ -55,6 +58,12 @@ class PetStateNotifier extends StateNotifier<PetState> {
       tricks: _normalizeTricks(activePet.state.tricks),
     );
     await _saveCurrent();
+
+    if (_local.isFirstOpenToday()) {
+      await addXP(25);
+      await _local.writeLastOpenDateToday();
+    }
+
     _syncStatus.state = SyncStatus.idle;
     _dogAnimState.state = state.isSleeping ? DogAnimationState.sleeping : _idleMoodAnim();
     _startTicker();
