@@ -4,6 +4,7 @@ import 'package:dogtamagotchi/features/pet/models/pet.dart';
 import 'package:dogtamagotchi/features/pet/models/trick.dart';
 import 'package:dogtamagotchi/features/pet/state/dog_animation_state.dart';
 import 'package:dogtamagotchi/features/pet/state/pet_state.dart';
+import 'package:dogtamagotchi/features/pet/state/pet_state_notifier.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -671,6 +672,14 @@ class _BreathingDogState extends ConsumerState<_BreathingDog> with SingleTickerP
           .moveY(begin: 0, end: -30, duration: 180.ms, curve: Curves.elasticOut)
           .then()
           .moveY(begin: -30, end: 0, duration: 180.ms, curve: Curves.elasticOut);
+    } else if (animState == DogAnimationState.trick) {
+      dog = dog
+          .animate(key: const ValueKey('trick'))
+          .rotate(begin: -0.25, end: 0.25, duration: 140.ms)
+          .then()
+          .rotate(begin: 0.25, end: -0.25, duration: 140.ms)
+          .then()
+          .rotate(begin: -0.25, end: 0, duration: 140.ms);
     } else if (animState == DogAnimationState.petting) {
       dog = dog
           .animate(key: const ValueKey('pet'))
@@ -1224,7 +1233,7 @@ class _ActionButtons extends ConsumerWidget {
                 onTap: sleeping
                     ? null
                     : () {
-                        _openTricksSheet(context, pet);
+                        _openTricksSheet(context, ref);
                       },
               ),
             ],
@@ -1235,12 +1244,68 @@ class _ActionButtons extends ConsumerWidget {
   }
 }
 
-Future<void> _openTricksSheet(BuildContext context, PetState pet) async {
+Future<void> _openTricksSheet(BuildContext context, WidgetRef ref) async {
   await showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
     backgroundColor: Colors.transparent,
-    builder: (_) => DraggableScrollableSheet(
+    builder: (_) => const _TricksSheet(),
+  );
+}
+
+class _TricksSheet extends ConsumerWidget {
+  const _TricksSheet();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final pet = ref.watch(petStateProvider);
+    final notifier = ref.read(petStateProvider.notifier);
+
+    Future<void> onPractice(Trick trick) async {
+      final result = await notifier.practiceTrick(trick.id);
+      if (!context.mounted) return;
+      switch (result) {
+        case TrickActionResult.success:
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('Practiced ${trick.name}!')),
+          );
+          break;
+        case TrickActionResult.lowEnergy:
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Not enough energy.')),
+          );
+          break;
+        case TrickActionResult.locked:
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('Locked until level ${trick.requiredLevel}.')),
+          );
+          break;
+        case TrickActionResult.alreadyLearned:
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Already learned. Use Do It!')),
+          );
+          break;
+        case TrickActionResult.sleeping:
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Your dog is sleeping.')),
+          );
+          break;
+        case TrickActionResult.invalid:
+          break;
+      }
+    }
+
+    Future<void> onDoIt(Trick trick) async {
+      final result = await notifier.performTrick(trick.id);
+      if (!context.mounted) return;
+      if (result == TrickActionResult.success) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('${trick.name} performed! +5 XP, +5 happiness')),
+        );
+      }
+    }
+
+    return DraggableScrollableSheet(
       expand: false,
       initialChildSize: 0.72,
       minChildSize: 0.5,
@@ -1287,36 +1352,60 @@ Future<void> _openTricksSheet(BuildContext context, PetState pet) async {
                         borderRadius: BorderRadius.circular(14),
                         border: Border.all(color: _kDark, width: 2),
                       ),
-                      child: Row(
+                      child: Column(
                         children: [
-                          Container(
-                            width: 40,
-                            height: 40,
-                            alignment: Alignment.center,
-                            decoration: BoxDecoration(
-                              color: locked ? Colors.grey.shade300 : _kYellow.withValues(alpha: 0.35),
-                              borderRadius: BorderRadius.circular(10),
-                            ),
-                            child: Text(locked ? '🔒' : (learned ? '✅' : '🎯')),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  trick.name,
-                                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: _kDark),
+                          Row(
+                            children: [
+                              Container(
+                                width: 40,
+                                height: 40,
+                                alignment: Alignment.center,
+                                decoration: BoxDecoration(
+                                  color: locked ? Colors.grey.shade300 : _kYellow.withValues(alpha: 0.35),
+                                  borderRadius: BorderRadius.circular(10),
                                 ),
-                                const SizedBox(height: 4),
-                                if (locked)
-                                  Text('Locked • Level ${trick.requiredLevel}', style: const TextStyle(fontSize: 13))
-                                else if (learned)
-                                  const Text('Learned • Do It! unlocked', style: TextStyle(fontSize: 13, color: Colors.green))
-                                else
-                                  Text('Practice $practiceText', style: const TextStyle(fontSize: 13)),
-                              ],
-                            ),
+                                child: Text(locked ? '🔒' : (learned ? '✅' : '🎯')),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      trick.name,
+                                      style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: _kDark),
+                                    ),
+                                    const SizedBox(height: 4),
+                                    if (locked)
+                                      Text('Locked • Level ${trick.requiredLevel}', style: const TextStyle(fontSize: 13))
+                                    else if (learned)
+                                      const Text('Learned • Do It! unlocked', style: TextStyle(fontSize: 13, color: Colors.green))
+                                    else
+                                      Text('Practice $practiceText', style: const TextStyle(fontSize: 13)),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 10),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: OutlinedButton(
+                                  onPressed: (locked || learned || pet.energy < trick.energyCost)
+                                      ? null
+                                      : () => onPractice(trick),
+                                  child: Text('Practice (-${trick.energyCost} energy)'),
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: FilledButton(
+                                  onPressed: learned ? () => onDoIt(trick) : null,
+                                  child: const Text('Do It!'),
+                                ),
+                              ),
+                            ],
                           ),
                         ],
                       ),
@@ -1328,8 +1417,8 @@ Future<void> _openTricksSheet(BuildContext context, PetState pet) async {
           ),
         );
       },
-    ),
-  );
+    );
+  }
 }
 
 class _ActionBtn extends StatefulWidget {

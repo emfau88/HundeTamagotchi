@@ -19,6 +19,8 @@ const _hygieneDecayPerMin = 0.5;
 const _energyGainSleepPerMin = 4.0;
 const _maxOfflineMinutes = 240.0;
 
+enum TrickActionResult { success, sleeping, locked, lowEnergy, alreadyLearned, invalid }
+
 class PetStateNotifier extends StateNotifier<PetState> {
   PetStateNotifier(
     this._repo,
@@ -140,6 +142,76 @@ class PetStateNotifier extends StateNotifier<PetState> {
       lastUpdatedEpochMs: DateTime.now().millisecondsSinceEpoch,
     );
     await _saveCurrent();
+  }
+
+
+  Future<TrickActionResult> practiceTrick(String trickId) async {
+    if (state.isSleeping) return TrickActionResult.sleeping;
+
+    Trick? trick;
+    for (final t in tricksCatalog) {
+      if (t.id == trickId) {
+        trick = t;
+        break;
+      }
+    }
+    if (trick == null) return TrickActionResult.invalid;
+    if (state.level < trick.requiredLevel) return TrickActionResult.locked;
+    if (state.energy < trick.energyCost) return TrickActionResult.lowEnergy;
+
+    final current = state.tricks[trickId] ?? const TrickProgress(learned: false, practiceCount: 0);
+    if (current.learned) return TrickActionResult.alreadyLearned;
+
+    final nextCount = current.practiceCount + 1;
+    final learnedNow = nextCount >= trick.requiredPractices;
+    final updated = <String, TrickProgress>{
+      ...state.tricks,
+      trickId: current.copyWith(
+        practiceCount: nextCount,
+        learned: learnedNow || current.learned,
+      ),
+    };
+
+    state = state.copyWith(
+      energy: (state.energy - trick.energyCost).clamp(0.0, 100.0),
+      tricks: updated,
+      lastUpdatedEpochMs: DateTime.now().millisecondsSinceEpoch,
+    );
+    _setActionAnim(DogAnimationState.trick, hold: const Duration(milliseconds: 700));
+    await _saveCurrent();
+
+    if (learnedNow) {
+      await addXP(75);
+      _dogAnimState.state = DogAnimationState.happy;
+    }
+
+    return TrickActionResult.success;
+  }
+
+  Future<TrickActionResult> performTrick(String trickId) async {
+    if (state.isSleeping) return TrickActionResult.sleeping;
+
+    Trick? trick;
+    for (final t in tricksCatalog) {
+      if (t.id == trickId) {
+        trick = t;
+        break;
+      }
+    }
+    if (trick == null) return TrickActionResult.invalid;
+
+    final current = state.tricks[trickId] ?? const TrickProgress(learned: false, practiceCount: 0);
+    if (!current.learned) return TrickActionResult.locked;
+
+    state = state.copyWith(
+      happiness: (state.happiness + 5).clamp(0.0, 100.0),
+      lastUpdatedEpochMs: DateTime.now().millisecondsSinceEpoch,
+    );
+    _setActionAnim(DogAnimationState.trick, hold: const Duration(milliseconds: 700));
+    await _saveCurrent();
+    await addXP(5);
+
+    return TrickActionResult.success;
   }
 
   Future<void> feed() async {

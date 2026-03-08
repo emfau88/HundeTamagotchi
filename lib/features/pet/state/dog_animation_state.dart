@@ -3,6 +3,7 @@ enum DogAnimationState {
   happy,
   eating,
   jumping,
+  trick,
   sleeping,
   petting,
   bathing,
