@@ -23,6 +23,27 @@ class PetState {
     );
   }
 
+  factory PetState.fromMap(Map<dynamic, dynamic> map) {
+    return PetState(
+      name: (map['name'] as String?) ?? 'Bulldog Buddy',
+      hunger: ((map['hunger'] as num?) ?? 50).toDouble(),
+      energy: ((map['energy'] as num?) ?? 80).toDouble(),
+      happiness: ((map['happiness'] as num?) ?? 70).toDouble(),
+      lastUpdatedEpochMs:
+          ((map['lastUpdatedEpochMs'] as num?) ?? DateTime.now().millisecondsSinceEpoch).toInt(),
+    );
+  }
+
+  Map<String, dynamic> toMap() {
+    return {
+      'name': name,
+      'hunger': hunger,
+      'energy': energy,
+      'happiness': happiness,
+      'lastUpdatedEpochMs': lastUpdatedEpochMs,
+    };
+  }
+
   PetState copyWith({
     String? name,
     double? hunger,
