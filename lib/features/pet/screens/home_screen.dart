@@ -1,6 +1,7 @@
 import 'package:dogtamagotchi/core/providers.dart';
 import 'package:dogtamagotchi/features/pet/models/dog_breed.dart';
 import 'package:dogtamagotchi/features/pet/models/pet.dart';
+import 'package:dogtamagotchi/features/pet/models/trick.dart';
 import 'package:dogtamagotchi/features/pet/state/dog_animation_state.dart';
 import 'package:dogtamagotchi/features/pet/state/pet_state.dart';
 import 'package:flutter/material.dart';
@@ -1217,16 +1218,13 @@ class _ActionButtons extends ConsumerWidget {
               ),
               const SizedBox(width: 10),
               _ActionBtn(
-                label: 'CATCH!',
-                icon: '⚽',
+                label: 'TRICKS',
+                icon: '🎓',
                 color: _kPink,
                 onTap: sleeping
                     ? null
                     : () {
-                        // TODO: Catch-Minigame Screen
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(content: Text('Catch-Minigame — coming soon!')),
-                        );
+                        _openTricksSheet(context, pet);
                       },
               ),
             ],
@@ -1235,6 +1233,103 @@ class _ActionButtons extends ConsumerWidget {
       ),
     );
   }
+}
+
+Future<void> _openTricksSheet(BuildContext context, PetState pet) async {
+  await showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    backgroundColor: Colors.transparent,
+    builder: (_) => DraggableScrollableSheet(
+      expand: false,
+      initialChildSize: 0.72,
+      minChildSize: 0.5,
+      maxChildSize: 0.92,
+      builder: (context, controller) {
+        return Container(
+          decoration: const BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+          ),
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+          child: Column(
+            children: [
+              Container(
+                width: 44,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: Colors.black26,
+                  borderRadius: BorderRadius.circular(999),
+                ),
+              ),
+              const SizedBox(height: 10),
+              const Text(
+                'Tricks',
+                style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: _kDark),
+              ),
+              const SizedBox(height: 12),
+              Expanded(
+                child: ListView.separated(
+                  controller: controller,
+                  itemCount: tricksCatalog.length,
+                  separatorBuilder: (_, _) => const SizedBox(height: 10),
+                  itemBuilder: (context, index) {
+                    final trick = tricksCatalog[index];
+                    final progress = pet.tricks[trick.id] ?? const TrickProgress(learned: false, practiceCount: 0);
+                    final locked = pet.level < trick.requiredLevel;
+                    final learned = progress.learned;
+                    final practiceText = '${progress.practiceCount}/${trick.requiredPractices}';
+
+                    return Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: locked ? Colors.grey.shade200 : Colors.white,
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(color: _kDark, width: 2),
+                      ),
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 40,
+                            height: 40,
+                            alignment: Alignment.center,
+                            decoration: BoxDecoration(
+                              color: locked ? Colors.grey.shade300 : _kYellow.withValues(alpha: 0.35),
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            child: Text(locked ? '🔒' : (learned ? '✅' : '🎯')),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  trick.name,
+                                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: _kDark),
+                                ),
+                                const SizedBox(height: 4),
+                                if (locked)
+                                  Text('Locked • Level ${trick.requiredLevel}', style: const TextStyle(fontSize: 13))
+                                else if (learned)
+                                  const Text('Learned • Do It! unlocked', style: TextStyle(fontSize: 13, color: Colors.green))
+                                else
+                                  Text('Practice $practiceText', style: const TextStyle(fontSize: 13)),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    );
+                  },
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    ),
+  );
 }
 
 class _ActionBtn extends StatefulWidget {
