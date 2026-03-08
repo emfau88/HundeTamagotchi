@@ -1,4 +1,5 @@
 import 'package:dogtamagotchi/core/providers.dart';
+import 'package:dogtamagotchi/features/minigame/catch_minigame_screen.dart';
 import 'package:dogtamagotchi/features/notifications/screens/notification_settings_screen.dart';
 import 'package:dogtamagotchi/features/pet/models/accessory.dart';
 import 'package:dogtamagotchi/features/pet/models/dog_breed.dart';
@@ -1304,6 +1305,23 @@ class _ActionButtons extends ConsumerWidget {
                 onTap: () {
                   _openDressUpSheet(context, ref);
                 },
+              ),
+              const SizedBox(width: 10),
+              _ActionBtn(
+                label: 'CATCH!',
+                icon: '⚽',
+                color: _kPink,
+                onTap: sleeping || pet.energy <= 15
+                    ? null
+                    : () async {
+                        final score = await Navigator.of(context).push<int>(
+                          MaterialPageRoute(builder: (_) => const CatchMinigameScreen()),
+                        );
+                        if (!context.mounted || score == null) return;
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(content: Text('Catch finished: $score catches')),
+                        );
+                      },
               ),
             ],
           ),
