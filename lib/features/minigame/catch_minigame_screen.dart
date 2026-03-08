@@ -49,6 +49,8 @@ class _CatchMinigameScreenState extends State<CatchMinigameScreen> {
   int _score = 0;
   int _secondsLeft = 15;
   bool _redFlash = false;
+  String? _scoreFlashText;
+  Color _scoreFlashColor = Colors.white;
 
   @override
   void initState() {
@@ -107,6 +109,18 @@ class _CatchMinigameScreenState extends State<CatchMinigameScreen> {
     });
   }
 
+
+  void _showScoreFlash(String text, Color color) {
+    setState(() {
+      _scoreFlashText = text;
+      _scoreFlashColor = color;
+    });
+    Future<void>.delayed(const Duration(milliseconds: 320), () {
+      if (!mounted) return;
+      setState(() => _scoreFlashText = null);
+    });
+  }
+
   void _tapItem(_FallingItem item) {
     setState(() {
       _items.removeWhere((e) => e.id == item.id);
@@ -119,10 +133,13 @@ class _CatchMinigameScreenState extends State<CatchMinigameScreen> {
     });
 
     if (item.isBad) {
+      _showScoreFlash('-1', Colors.redAccent);
       Future<void>.delayed(const Duration(milliseconds: 140), () {
         if (!mounted) return;
         setState(() => _redFlash = false);
       });
+    } else {
+      _showScoreFlash('+1', Colors.lightGreenAccent.shade400);
     }
   }
 
@@ -159,6 +176,30 @@ class _CatchMinigameScreenState extends State<CatchMinigameScreen> {
                 ],
               ),
             ),
+            if (_scoreFlashText != null)
+              Positioned(
+                top: 54,
+                left: 0,
+                right: 0,
+                child: Center(
+                  child: AnimatedSwitcher(
+                    duration: const Duration(milliseconds: 180),
+                    transitionBuilder: (child, anim) => FadeTransition(
+                      opacity: anim,
+                      child: ScaleTransition(scale: anim, child: child),
+                    ),
+                    child: Text(
+                      _scoreFlashText!,
+                      key: ValueKey(_scoreFlashText),
+                      style: TextStyle(
+                        fontSize: 24,
+                        fontWeight: FontWeight.w900,
+                        color: _scoreFlashColor,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
             ..._items.map(
               (item) => Positioned(
                 left: item.x,
