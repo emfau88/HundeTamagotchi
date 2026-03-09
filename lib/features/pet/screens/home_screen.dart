@@ -106,6 +106,7 @@ class _GameCard extends ConsumerWidget {
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           _CardHeader(petName: pet.name, breed: pet.breed, level: pet.level, onOpenSettings: () {
             Navigator.of(context).push(
@@ -197,7 +198,7 @@ class _PetSwitcher extends ConsumerWidget {
     final notifier = ref.read(petStateProvider.notifier);
 
     return SizedBox(
-      height: 92,
+      height: 88,
       child: ListView.separated(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
         scrollDirection: Axis.horizontal,
@@ -566,16 +567,17 @@ class _DogViewport extends ConsumerWidget {
             _AccessoryOverlay(activeAccessories: pet.activeAccessories, level: pet.level),
 
             // Dog
-            Positioned(
-              bottom: 48,
-              left: 0,
-              right: 0,
+            Positioned.fill(
               child: Center(
-                child: ParticleOverlay(
-                  key: particleKey,
-                  breed: pet.breed,
-                  animationState: _resolvedAnimationState(ref.watch(dogAnimationStateProvider)),
-                  isBlushing: ref.watch(dogAnimationStateProvider) == DogAnimationState.petting,
+                child: SizedBox(
+                  width: 200,
+                  height: 200,
+                  child: DrawnDogWidget(
+                    breed: pet.breed,
+                    animationState: _resolvedAnimationState(ref.watch(dogAnimationStateProvider)),
+                    isBlushing: false,
+                    onTap: () => ref.read(petStateProvider.notifier).petDog(),
+                  ),
                 ),
               ),
             ),

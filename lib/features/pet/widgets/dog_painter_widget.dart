@@ -31,7 +31,6 @@ class DrawnDogWidgetState extends State<DrawnDogWidget> with TickerProviderState
   late final AnimationController _eatCtrl;
 
   bool _tapBlush = false;
-  int _particleSeed = 0;
 
   bool get _sleeping => widget.animationState == DogAnimationState.sleeping;
   bool get _happy => widget.animationState == DogAnimationState.happy;
@@ -100,7 +99,6 @@ class DrawnDogWidgetState extends State<DrawnDogWidget> with TickerProviderState
     bounce();
     setState(() {
       _tapBlush = true;
-      _particleSeed++;
     });
     await Future<void>.delayed(const Duration(seconds: 2));
     if (!mounted) return;
@@ -120,71 +118,32 @@ class DrawnDogWidgetState extends State<DrawnDogWidget> with TickerProviderState
 
   @override
   Widget build(BuildContext context) {
-    return Center(
-      child: GestureDetector(
-        onTap: _handleTap,
-        child: SizedBox(
-          width: 200,
-          height: 200,
-          child: AnimatedBuilder(
-            animation: Listenable.merge([_breathingCtrl, _tailCtrl, _earCtrl, _bounceCtrl, _swayCtrl, _eatCtrl]),
-            builder: (context, child) {
-              final breath = Curves.easeInOut.transform(_breathingCtrl.value);
-              final breathingScale = _happy ? 1.0 : (1.0 + 0.03 * math.sin(math.pi * breath));
+    return GestureDetector(
+      onTap: _handleTap,
+      child: AnimatedBuilder(
+        animation: Listenable.merge([_breathingCtrl, _tailCtrl, _earCtrl, _bounceCtrl, _swayCtrl, _eatCtrl]),
+        builder: (context, _) {
+          final tailAngle = _sleeping ? 0.0 : ((-15 + 30 * _tailCtrl.value) * math.pi / 180);
+          final earWave = Curves.easeInOut.transform(_earCtrl.value <= 0.5 ? _earCtrl.value * 2 : (1 - _earCtrl.value) * 2);
+          final leftEar = (-25 * earWave) * math.pi / 180;
+          final rightEar = (25 * earWave) * math.pi / 180;
 
-              final sway = _happy ? ((-3 + 6 * _swayCtrl.value) * math.pi / 180) : 0.0;
-              final tailAngle = _sleeping ? 0.0 : ((-15 + 30 * _tailCtrl.value) * math.pi / 180);
-
-              final earWave = Curves.easeInOut.transform(_earCtrl.value <= 0.5 ? _earCtrl.value * 2 : (1 - _earCtrl.value) * 2);
-              final leftEar = (-25 * earWave) * math.pi / 180;
-              final rightEar = (25 * earWave) * math.pi / 180;
-
-              final bounceT = Curves.elasticOut.transform(_bounceCtrl.value);
-              final bounceY = -20 * math.sin(math.pi * bounceT);
-              final bounceScale = 1 + 0.15 * math.sin(math.pi * bounceT);
-
-              final eatY = widget.animationState == DogAnimationState.eating
-                  ? 8 * math.sin(_eatCtrl.value * 6 * math.pi).abs()
-                  : 0.0;
-
-              return Transform.translate(
-                offset: Offset(0, bounceY + eatY),
-                child: Transform.rotate(
-                  angle: sway,
-                  child: Transform.scale(
-                    scale: breathingScale * bounceScale,
-                    child: Stack(
-                      children: [
-                        CustomPaint(
-                          size: const Size(200, 200),
-                          painter: _DogPainter(
-                            breed: widget.breed,
-                            animationState: widget.animationState,
-                            isBlushing: widget.isBlushing || _tapBlush,
-                            leftEarAngle: leftEar,
-                            rightEarAngle: rightEar,
-                            tailAngle: tailAngle,
-                          ),
-                        ),
-                        if (_tapBlush)
-                          Positioned.fill(
-                            child: IgnorePointer(
-                              child: Center(
-                                child: FloatingParticle(
-                                  key: ValueKey('p$_particleSeed'),
-                                  emoji: '❤️',
-                                ),
-                              ),
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-                ),
-              );
-            },
-          ),
-        ),
+          return SizedBox(
+            width: 200,
+            height: 200,
+            child: CustomPaint(
+              size: const Size(200, 200),
+              painter: _DogPainter(
+                breed: widget.breed,
+                animationState: widget.animationState,
+                isBlushing: widget.isBlushing || _tapBlush,
+                leftEarAngle: leftEar,
+                rightEarAngle: rightEar,
+                tailAngle: tailAngle,
+              ),
+            ),
+          );
+        },
       ),
     );
   }
@@ -410,14 +369,14 @@ class _DogPainter extends CustomPainter {
       canvas.drawCircle(Offset(rightEye.dx + 6, rightEye.dy + 18), 8, blush);
     }
 
-    // Collar + tag
+    // Collar + tag — sits at the bottom edge of the head circle (head bottom = headCenter.dy + headRadius = 134)
     final collarRect = RRect.fromRectAndRadius(
-      Rect.fromCenter(center: Offset(headCenter.dx, headCenter.dy + 38), width: 72, height: 10),
+      Rect.fromCenter(center: Offset(headCenter.dx, headCenter.dy + headRadius - 4), width: 72, height: 10),
       const Radius.circular(6),
     );
     canvas.drawRRect(collarRect, Paint()..color = c.collar);
     canvas.drawCircle(
-      Offset(headCenter.dx, headCenter.dy + 48),
+      Offset(headCenter.dx, headCenter.dy + headRadius + 6),
       5,
       Paint()..color = const Color(0xFFFFD166),
     );
