@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:dogtamagotchi/features/pet/models/dog_breed.dart';
@@ -26,14 +27,21 @@ class DrawnDogWidgetState extends State<DrawnDogWidget> with TickerProviderState
   late final AnimationController _breathingCtrl;
   late final AnimationController _tailCtrl;
   late final AnimationController _earCtrl;
+  late final AnimationController _earWiggleCtrl;
   late final AnimationController _bounceCtrl;
   late final AnimationController _swayCtrl;
   late final AnimationController _eatCtrl;
+  late final AnimationController _tiltCtrl;
+
+  Timer? _blinkTimer;
+  Timer? _wiggleTimer;
 
   bool _tapBlush = false;
+  bool _isBlinking = false;
 
   bool get _sleeping => widget.animationState == DogAnimationState.sleeping;
   bool get _happy => widget.animationState == DogAnimationState.happy;
+
   @override
   void initState() {
     super.initState();
@@ -42,10 +50,19 @@ class DrawnDogWidgetState extends State<DrawnDogWidget> with TickerProviderState
       ..repeat(reverse: true);
     _tailCtrl = AnimationController(vsync: this, duration: const Duration(milliseconds: 600));
     _earCtrl = AnimationController(vsync: this, duration: const Duration(milliseconds: 400));
+    _earWiggleCtrl = AnimationController(vsync: this, duration: const Duration(milliseconds: 400));
     _bounceCtrl = AnimationController(vsync: this, duration: const Duration(milliseconds: 400));
     _swayCtrl = AnimationController(vsync: this, duration: const Duration(milliseconds: 1200));
     _eatCtrl = AnimationController(vsync: this, duration: const Duration(milliseconds: 900));
+    _tiltCtrl = AnimationController(vsync: this, duration: const Duration(milliseconds: 2000));
 
+    _wiggleTimer = Timer.periodic(const Duration(milliseconds: 4000), (_) {
+      if (mounted && !_sleeping) {
+        _earWiggleCtrl.forward(from: 0);
+      }
+    });
+
+    _scheduleBlink();
     _syncLoops();
   }
 
@@ -65,10 +82,16 @@ class DrawnDogWidgetState extends State<DrawnDogWidget> with TickerProviderState
       if (!_swayCtrl.isAnimating) {
         _swayCtrl.repeat(reverse: true);
       }
+      if (!_tiltCtrl.isAnimating) {
+        _tiltCtrl.repeat(reverse: true);
+      }
       _breathingCtrl.stop();
     } else {
       _swayCtrl.stop();
-      _breathingCtrl.duration = _sleeping ? const Duration(milliseconds: 3000) : const Duration(milliseconds: 1800);
+      _tiltCtrl.stop();
+      _tiltCtrl.value = 0;
+      _breathingCtrl.duration =
+          _sleeping ? const Duration(milliseconds: 3000) : const Duration(milliseconds: 1800);
       if (!_breathingCtrl.isAnimating) {
         _breathingCtrl.repeat(reverse: true);
       }
@@ -79,6 +102,24 @@ class DrawnDogWidgetState extends State<DrawnDogWidget> with TickerProviderState
     } else if (!_tailCtrl.isAnimating) {
       _tailCtrl.repeat(reverse: true);
     }
+  }
+
+  void _scheduleBlink() {
+    _blinkTimer?.cancel();
+    final delay = math.Random().nextInt(3000) + 3000;
+    _blinkTimer = Timer(Duration(milliseconds: delay), () {
+      if (!mounted) return;
+      if (_sleeping) {
+        _scheduleBlink();
+        return;
+      }
+      setState(() => _isBlinking = true);
+      Future<void>.delayed(const Duration(milliseconds: 150), () {
+        if (!mounted) return;
+        setState(() => _isBlinking = false);
+        _scheduleBlink();
+      });
+    });
   }
 
   void flapEars() {
@@ -110,9 +151,13 @@ class DrawnDogWidgetState extends State<DrawnDogWidget> with TickerProviderState
     _breathingCtrl.dispose();
     _tailCtrl.dispose();
     _earCtrl.dispose();
+    _earWiggleCtrl.dispose();
     _bounceCtrl.dispose();
     _swayCtrl.dispose();
     _eatCtrl.dispose();
+    _tiltCtrl.dispose();
+    _blinkTimer?.cancel();
+    _wiggleTimer?.cancel();
     super.dispose();
   }
 
@@ -121,12 +166,32 @@ class DrawnDogWidgetState extends State<DrawnDogWidget> with TickerProviderState
     return GestureDetector(
       onTap: _handleTap,
       child: AnimatedBuilder(
-        animation: Listenable.merge([_breathingCtrl, _tailCtrl, _earCtrl, _bounceCtrl, _swayCtrl, _eatCtrl]),
+        animation: Listenable.merge([
+          _breathingCtrl,
+          _tailCtrl,
+          _earCtrl,
+          _earWiggleCtrl,
+          _bounceCtrl,
+          _swayCtrl,
+          _eatCtrl,
+          _tiltCtrl,
+        ]),
         builder: (context, _) {
           final tailAngle = _sleeping ? 0.0 : ((-15 + 30 * _tailCtrl.value) * math.pi / 180);
-          final earWave = Curves.easeInOut.transform(_earCtrl.value <= 0.5 ? _earCtrl.value * 2 : (1 - _earCtrl.value) * 2);
-          final leftEar = (-25 * earWave) * math.pi / 180;
-          final rightEar = (25 * earWave) * math.pi / 180;
+
+          final earWave = Curves.easeInOut.transform(
+            _earCtrl.value <= 0.5 ? _earCtrl.value * 2 : (1 - _earCtrl.value) * 2,
+          );
+          final wiggleWave = Curves.easeInOut.transform(
+            _earWiggleCtrl.value <= 0.5
+                ? _earWiggleCtrl.value * 2
+                : (1 - _earWiggleCtrl.value) * 2,
+          );
+          final leftEar = -0.35 + (-25 * earWave) * math.pi / 180 + (-0.14 * wiggleWave);
+          final rightEar = 0.35 + (25 * earWave) * math.pi / 180 + (0.14 * wiggleWave);
+
+          final headTiltAngle =
+              _happy ? (-3.0 + 6.0 * _tiltCtrl.value) * math.pi / 180 : 0.0;
 
           return SizedBox(
             width: 200,
@@ -137,9 +202,11 @@ class DrawnDogWidgetState extends State<DrawnDogWidget> with TickerProviderState
                 breed: widget.breed,
                 animationState: widget.animationState,
                 isBlushing: widget.isBlushing || _tapBlush,
+                isBlinking: _isBlinking,
                 leftEarAngle: leftEar,
                 rightEarAngle: rightEar,
                 tailAngle: tailAngle,
+                headTiltAngle: headTiltAngle,
               ),
             ),
           );
@@ -197,17 +264,21 @@ class _DogPainter extends CustomPainter {
     required this.breed,
     required this.animationState,
     required this.isBlushing,
+    required this.isBlinking,
     required this.leftEarAngle,
     required this.rightEarAngle,
     required this.tailAngle,
+    required this.headTiltAngle,
   });
 
   final DogBreed breed;
   final DogAnimationState animationState;
   final bool isBlushing;
+  final bool isBlinking;
   final double leftEarAngle;
   final double rightEarAngle;
   final double tailAngle;
+  final double headTiltAngle;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -224,6 +295,14 @@ class _DogPainter extends CustomPainter {
       ..strokeWidth = 3.5
       ..color = const Color(0xFF2d3436);
 
+    // Apply happy head tilt — wraps all drawing
+    if (headTiltAngle != 0.0) {
+      canvas.save();
+      canvas.translate(100, 100);
+      canvas.rotate(headTiltAngle);
+      canvas.translate(-100, -100);
+    }
+
     // Tail
     final tailAttach = Offset(bodyRect.right - 8, bodyRect.bottom - 20);
     canvas.save();
@@ -235,6 +314,7 @@ class _DogPainter extends CustomPainter {
       ..quadraticBezierTo(10, -28, 4, -10)
       ..close();
     canvas.drawPath(tail, bodyPaint);
+    canvas.drawPath(tail, outlinePaint);
     canvas.restore();
 
     // Body
@@ -308,7 +388,7 @@ class _DogPainter extends CustomPainter {
     final leftEye = Offset(headCenter.dx - 18, headCenter.dy - 6);
     final rightEye = Offset(headCenter.dx + 18, headCenter.dy - 6);
 
-    if (animationState == DogAnimationState.sleeping) {
+    if (animationState == DogAnimationState.sleeping || isBlinking) {
       final eyeLine = Paint()
         ..color = Colors.black87
         ..strokeWidth = 3
@@ -329,10 +409,31 @@ class _DogPainter extends CustomPainter {
 
       if (animationState == DogAnimationState.sad) {
         final lid = Paint()..color = c.body.withValues(alpha: 0.92);
-        canvas.drawArc(Rect.fromCircle(center: leftEye.translate(0, -1), radius: 8), math.pi, math.pi, true, lid);
-        canvas.drawArc(Rect.fromCircle(center: rightEye.translate(0, -1), radius: 8), math.pi, math.pi, true, lid);
+        canvas.drawArc(
+          Rect.fromCircle(center: leftEye.translate(0, -1), radius: 8),
+          math.pi,
+          math.pi,
+          true,
+          lid,
+        );
+        canvas.drawArc(
+          Rect.fromCircle(center: rightEye.translate(0, -1), radius: 8),
+          math.pi,
+          math.pi,
+          true,
+          lid,
+        );
       }
     }
+
+    // Snout — drawn before nose so nose sits on top
+    final snoutPaint = Paint()..color = const Color(0xFFe8e4d8);
+    final snoutRect = RRect.fromRectAndRadius(
+      Rect.fromCenter(center: Offset(headCenter.dx, 118), width: 44, height: 28),
+      const Radius.circular(12),
+    );
+    canvas.drawRRect(snoutRect, snoutPaint);
+    canvas.drawRRect(snoutRect, outlinePaint);
 
     // Nose
     final nosePaint = Paint()..color = const Color(0xFF2E2E2E);
@@ -342,6 +443,12 @@ class _DogPainter extends CustomPainter {
     );
     canvas.drawRRect(noseRect, nosePaint);
     canvas.drawRRect(noseRect, outlinePaint);
+
+    // Nose shine
+    canvas.drawOval(
+      Rect.fromCenter(center: const Offset(92, 108), width: 8, height: 5),
+      Paint()..color = Colors.white.withValues(alpha: 0.4),
+    );
 
     // Mouth
     final mouth = Path();
@@ -370,6 +477,10 @@ class _DogPainter extends CustomPainter {
       canvas.drawCircle(Offset(rightEye.dx + 6, rightEye.dy + 18), 8, blush);
     }
 
+    // Restore head tilt transform
+    if (headTiltAngle != 0.0) {
+      canvas.restore();
+    }
   }
 
   @override
@@ -377,9 +488,11 @@ class _DogPainter extends CustomPainter {
     return oldDelegate.breed != breed ||
         oldDelegate.animationState != animationState ||
         oldDelegate.isBlushing != isBlushing ||
+        oldDelegate.isBlinking != isBlinking ||
         oldDelegate.leftEarAngle != leftEarAngle ||
         oldDelegate.rightEarAngle != rightEarAngle ||
-        oldDelegate.tailAngle != tailAngle;
+        oldDelegate.tailAngle != tailAngle ||
+        oldDelegate.headTiltAngle != headTiltAngle;
   }
 }
 
@@ -410,7 +523,9 @@ class _FloatingParticleState extends State<FloatingParticle> with SingleTickerPr
       TweenSequenceItem(tween: Tween(begin: 0, end: 1), weight: 30),
       TweenSequenceItem(tween: Tween(begin: 1, end: 0), weight: 70),
     ]).animate(CurvedAnimation(parent: _ctrl, curve: Curves.easeOut));
-    _y = Tween<double>(begin: 0, end: -80).animate(CurvedAnimation(parent: _ctrl, curve: Curves.easeOutCubic));
+    _y = Tween<double>(begin: 0, end: -80).animate(
+      CurvedAnimation(parent: _ctrl, curve: Curves.easeOutCubic),
+    );
   }
 
   @override
@@ -435,7 +550,6 @@ class _FloatingParticleState extends State<FloatingParticle> with SingleTickerPr
     );
   }
 }
-
 
 class ParticleOverlay extends StatefulWidget {
   const ParticleOverlay({

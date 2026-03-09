@@ -571,15 +571,15 @@ class _DogViewport extends ConsumerWidget {
             // Dog
             Positioned.fill(
               child: Center(
-                child: SizedBox(
-                  width: 200,
-                  height: 200,
-                  child: DrawnDogWidget(
-                    breed: pet.breed,
-                    animationState: _resolvedAnimationState(ref.watch(dogAnimationStateProvider)),
-                    isBlushing: false,
-                    onTap: () => ref.read(petStateProvider.notifier).petDog(),
-                  ),
+                child: ParticleOverlay(
+                  key: particleKey,
+                  breed: pet.breed,
+                  animationState: _resolvedAnimationState(ref.watch(dogAnimationStateProvider)),
+                  isBlushing: false,
+                  onTap: () {
+                    ref.read(petStateProvider.notifier).petDog();
+                    particleKey.currentState?.showHearts();
+                  },
                 ),
               ),
             ),
