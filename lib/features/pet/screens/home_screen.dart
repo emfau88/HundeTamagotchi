@@ -4,6 +4,7 @@ import 'package:dogtamagotchi/features/notifications/screens/notification_settin
 import 'package:dogtamagotchi/features/pet/models/accessory.dart';
 import 'package:dogtamagotchi/features/pet/models/dog_breed.dart';
 import 'package:dogtamagotchi/features/pet/widgets/dog_painter_widget.dart';
+import 'package:dogtamagotchi/features/user/state/achievement.dart';
 import 'package:dogtamagotchi/features/pet/models/pet.dart';
 import 'package:dogtamagotchi/features/pet/models/trick.dart';
 import 'package:dogtamagotchi/features/pet/state/dog_animation_state.dart';
@@ -37,6 +38,32 @@ class DogHomeScreen extends ConsumerStatefulWidget {
 class _DogHomeScreenState extends ConsumerState<DogHomeScreen> {
   int? _lastSeenLevel;
   final GlobalKey<ParticleOverlayState> _particleKey = GlobalKey<ParticleOverlayState>();
+  Set<String> _seenAchievementIds = <String>{};
+
+  @override
+  void initState() {
+    super.initState();
+    ref.listenManual(userProgressProvider, (prev, next) {
+      final current = next.unlockedAchievementIds.toSet();
+      if (_seenAchievementIds.isEmpty) {
+        _seenAchievementIds = current;
+        return;
+      }
+      final newlyUnlocked = current.difference(_seenAchievementIds);
+      if (newlyUnlocked.isNotEmpty && mounted) {
+        final id = newlyUnlocked.first;
+        final achievement = achievementCatalog.where((a) => a.id == id).firstOrNull;
+        final title = achievement?.title ?? 'Achievement unlocked';
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('🏆 Achievement unlocked: $title'),
+            duration: const Duration(seconds: 3),
+          ),
+        );
+      }
+      _seenAchievementIds = current;
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -1765,4 +1792,9 @@ class _ActionBtnState extends State<_ActionBtn> {
       ),
     );
   }
+}
+
+
+extension _IterableFirstOrNull<T> on Iterable<T> {
+  T? get firstOrNull => isEmpty ? null : first;
 }
