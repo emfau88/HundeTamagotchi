@@ -4,6 +4,7 @@ import 'package:dogtamagotchi/features/notifications/screens/notification_settin
 import 'package:dogtamagotchi/features/pet/models/accessory.dart';
 import 'package:dogtamagotchi/features/pet/models/dog_breed.dart';
 import 'package:dogtamagotchi/features/pet/widgets/dog_painter_widget.dart';
+import 'package:dogtamagotchi/features/user/screens/profile_screen.dart';
 import 'package:dogtamagotchi/features/user/state/achievement.dart';
 import 'package:dogtamagotchi/features/pet/models/pet.dart';
 import 'package:dogtamagotchi/features/pet/models/trick.dart';
@@ -135,11 +136,21 @@ class _GameCard extends ConsumerWidget {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _CardHeader(petName: pet.name, breed: pet.breed, level: pet.level, onOpenSettings: () {
-            Navigator.of(context).push(
-              MaterialPageRoute<void>(builder: (_) => const NotificationSettingsScreen()),
-            );
-          }),
+          _CardHeader(
+            petName: pet.name,
+            breed: pet.breed,
+            level: pet.level,
+            onOpenSettings: () {
+              Navigator.of(context).push(
+                MaterialPageRoute<void>(builder: (_) => const NotificationSettingsScreen()),
+              );
+            },
+            onOpenProfile: () {
+              Navigator.of(context).push(
+                MaterialPageRoute<void>(builder: (_) => const ProfileScreen()),
+              );
+            },
+          ),
           _PetSwitcher(pets: pets, activePetId: activePetId),
           _DogViewport(pet: pet, particleKey: particleKey),
           const SizedBox(height: 12),
@@ -159,12 +170,13 @@ class _GameCard extends ConsumerWidget {
 
 // ── HEADER ───────────────────────────────────────────────────────
 class _CardHeader extends StatelessWidget {
-  const _CardHeader({required this.petName, required this.breed, required this.level, required this.onOpenSettings});
+  const _CardHeader({required this.petName, required this.breed, required this.level, required this.onOpenSettings, required this.onOpenProfile});
 
   final String petName;
   final DogBreed breed;
   final int level;
   final VoidCallback onOpenSettings;
+  final VoidCallback onOpenProfile;
 
   @override
   Widget build(BuildContext context) {
@@ -200,6 +212,11 @@ class _CardHeader extends StatelessWidget {
               _LevelChip(level: level),
               const SizedBox(width: 6),
               _RenameButton(currentName: petName),
+              IconButton(
+                onPressed: onOpenProfile,
+                icon: const Icon(Icons.person_rounded, size: 20),
+                tooltip: 'Profile',
+              ),
               IconButton(
                 onPressed: onOpenSettings,
                 icon: const Icon(Icons.notifications_active_rounded, size: 20),
