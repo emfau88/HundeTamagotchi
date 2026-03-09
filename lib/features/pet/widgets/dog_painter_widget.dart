@@ -219,10 +219,10 @@ class _DogPainter extends CustomPainter {
     final headRadius = 50.0;
 
     final bodyPaint = Paint()..color = c.body;
-    final outline = Paint()
+    final outlinePaint = Paint()
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 2
-      ..color = Colors.black.withValues(alpha: 0.18);
+      ..strokeWidth = 3.5
+      ..color = const Color(0xFF2d3436);
 
     // Tail
     final tailAttach = Offset(bodyRect.right - 8, bodyRect.bottom - 20);
@@ -239,28 +239,26 @@ class _DogPainter extends CustomPainter {
 
     // Body
     canvas.drawOval(bodyRect, bodyPaint);
-    canvas.drawOval(bodyRect, outline);
+    canvas.drawOval(bodyRect, outlinePaint);
 
     // Paws
     final pawPaint = Paint()..color = c.body.withValues(alpha: 0.95);
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(
-        Rect.fromCenter(center: Offset(bodyRect.center.dx - 22, bodyRect.bottom - 8), width: 24, height: 16),
-        const Radius.circular(8),
-      ),
-      pawPaint,
+    final leftPawRRect = RRect.fromRectAndRadius(
+      Rect.fromCenter(center: Offset(bodyRect.center.dx - 22, bodyRect.bottom - 8), width: 24, height: 16),
+      const Radius.circular(8),
     );
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(
-        Rect.fromCenter(center: Offset(bodyRect.center.dx + 22, bodyRect.bottom - 8), width: 24, height: 16),
-        const Radius.circular(8),
-      ),
-      pawPaint,
+    final rightPawRRect = RRect.fromRectAndRadius(
+      Rect.fromCenter(center: Offset(bodyRect.center.dx + 22, bodyRect.bottom - 8), width: 24, height: 16),
+      const Radius.circular(8),
     );
+    canvas.drawRRect(leftPawRRect, pawPaint);
+    canvas.drawRRect(leftPawRRect, outlinePaint);
+    canvas.drawRRect(rightPawRRect, pawPaint);
+    canvas.drawRRect(rightPawRRect, outlinePaint);
 
     // Head
     canvas.drawCircle(headCenter, headRadius, bodyPaint);
-    canvas.drawCircle(headCenter, headRadius, outline);
+    canvas.drawCircle(headCenter, headRadius, outlinePaint);
 
     if (breed == DogBreed.airedaleTerrier && c.headMarking != null) {
       final mark = Paint()..color = c.headMarking!;
@@ -287,6 +285,7 @@ class _DogPainter extends CustomPainter {
         height: earH,
       );
       canvas.drawRRect(RRect.fromRectAndRadius(rect, const Radius.circular(12)), earOuter);
+      canvas.drawRRect(RRect.fromRectAndRadius(rect, const Radius.circular(12)), outlinePaint);
       canvas.drawRRect(
         RRect.fromRectAndRadius(rect.deflate(4), const Radius.circular(10)),
         earInner,
@@ -323,6 +322,7 @@ class _DogPainter extends CustomPainter {
 
       for (final eye in [leftEye, rightEye]) {
         canvas.drawCircle(eye, 8, white);
+        canvas.drawCircle(eye, 8, outlinePaint);
         canvas.drawCircle(eye, 5, iris);
         canvas.drawCircle(eye, 2.5, pupil);
       }
@@ -341,6 +341,7 @@ class _DogPainter extends CustomPainter {
       const Radius.circular(4),
     );
     canvas.drawRRect(noseRect, nosePaint);
+    canvas.drawRRect(noseRect, outlinePaint);
 
     // Mouth
     final mouth = Path();
@@ -369,17 +370,6 @@ class _DogPainter extends CustomPainter {
       canvas.drawCircle(Offset(rightEye.dx + 6, rightEye.dy + 18), 8, blush);
     }
 
-    // Collar + tag — sits at the bottom edge of the head circle (head bottom = headCenter.dy + headRadius = 134)
-    final collarRect = RRect.fromRectAndRadius(
-      Rect.fromCenter(center: Offset(headCenter.dx, headCenter.dy + headRadius - 4), width: 72, height: 10),
-      const Radius.circular(6),
-    );
-    canvas.drawRRect(collarRect, Paint()..color = c.collar);
-    canvas.drawCircle(
-      Offset(headCenter.dx, headCenter.dy + headRadius + 6),
-      5,
-      Paint()..color = const Color(0xFFFFD166),
-    );
   }
 
   @override

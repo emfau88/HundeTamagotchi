@@ -1,7 +1,8 @@
 {
   "permissions": {
     "allow": [
-      "Bash(flutter analyze --no-pub)"
+      "Bash(flutter analyze --no-pub)",
+      "Bash(flutter analyze lib/features/pet/widgets/dog_painter_widget.dart lib/features/pet/screens/home_screen.dart)"
     ]
   }
 }

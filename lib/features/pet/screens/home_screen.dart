@@ -198,8 +198,9 @@ class _PetSwitcher extends ConsumerWidget {
     final notifier = ref.read(petStateProvider.notifier);
 
     return SizedBox(
-      height: 88,
+      height: 110,
       child: ListView.separated(
+        clipBehavior: Clip.hardEdge,
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
         scrollDirection: Axis.horizontal,
         itemCount: pets.length + 1,
@@ -253,7 +254,8 @@ class _PetSwitcher extends ConsumerWidget {
                   },
             child: AnimatedContainer(
               duration: const Duration(milliseconds: 180),
-              width: isActive ? 124 : 112,
+              width: 110,
+              height: 85,
               padding: const EdgeInsets.all(8),
               decoration: BoxDecoration(
                 color: Colors.white,
