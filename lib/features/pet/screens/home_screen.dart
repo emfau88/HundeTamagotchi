@@ -116,7 +116,10 @@ class _DogHomeScreenState extends ConsumerState<DogHomeScreen> {
           child: Center(
             child: SingleChildScrollView(
               padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 12),
-              child: _GameCard(pet: pet, pets: pets, activePetId: activePetId, particleKey: _particleKey),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 460),
+                child: _GameCard(pet: pet, pets: pets, activePetId: activePetId, particleKey: _particleKey),
+              ),
             ),
           ),
         ),
@@ -147,7 +150,7 @@ class _GameCard extends ConsumerWidget {
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+        crossAxisAlignment: CrossAxisAlignment.center,
         children: [
           _CardHeader(
             petName: pet.name,
