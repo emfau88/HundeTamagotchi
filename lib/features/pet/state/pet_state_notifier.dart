@@ -13,6 +13,7 @@ import 'package:dogtamagotchi/features/pet/models/trick.dart';
 import 'package:dogtamagotchi/features/pet/state/dog_animation_state.dart';
 import 'package:dogtamagotchi/features/pet/state/pet_state.dart';
 import 'package:dogtamagotchi/features/pet/state/sync_status.dart';
+import 'package:dogtamagotchi/features/user/state/user_progress_notifier.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 const _hungerDecayPerMin = 3.0;
@@ -30,6 +31,7 @@ class PetStateNotifier extends StateNotifier<PetState> {
     this._local,
     this._remote,
     this._syncStatus,
+    this._progress,
     this._dogAnimState,
     this._activePetId,
     this._initialActivePetId,
@@ -41,6 +43,7 @@ class PetStateNotifier extends StateNotifier<PetState> {
   final PetLocalDataSource _local;
   final PetRemoteSyncService _remote;
   final StateController<SyncStatus> _syncStatus;
+  final UserProgressNotifier _progress;
   final StateController<DogAnimationState> _dogAnimState;
   final StateController<String?> _activePetId;
   final String? _initialActivePetId;
@@ -62,10 +65,15 @@ class PetStateNotifier extends StateNotifier<PetState> {
     );
     await _saveCurrent();
 
+    await _progress.onAppOpenUtc();
+
     if (_local.isFirstOpenToday()) {
       await addXP(25);
       await _local.writeLastOpenDateToday();
     }
+
+    await _progress.updateMaxDogsOwned(_repo.loadAll().length);
+    await _progress.updateMaxLevelReached(state.level);
 
     await NotificationService.instance.rescheduleForPet(state, _local.readNotificationSettings());
 
@@ -186,6 +194,8 @@ class PetStateNotifier extends StateNotifier<PetState> {
       lastUpdatedEpochMs: DateTime.now().millisecondsSinceEpoch,
     );
     await _saveCurrent();
+    await _progress.addTotalXp(amount);
+    await _progress.updateMaxLevelReached(nextLevel);
   }
 
 
@@ -226,6 +236,8 @@ class PetStateNotifier extends StateNotifier<PetState> {
 
     if (learnedNow) {
       await addXP(75);
+      final learnedCount = updated.values.where((e) => e.learned).length;
+      await _progress.updateTricksLearned(learnedCount);
       _dogAnimState.state = DogAnimationState.happy;
     }
 
@@ -260,6 +272,7 @@ class PetStateNotifier extends StateNotifier<PetState> {
 
 
   Future<String> applyCatchResult(int score) async {
+    await _progress.incCatchSessions();
     var xpGain = 0;
     var happinessDelta = 0.0;
     var energyDelta = 0.0;
@@ -308,6 +321,7 @@ class PetStateNotifier extends StateNotifier<PetState> {
       lastUpdatedEpochMs: DateTime.now().millisecondsSinceEpoch,
     );
     await _saveCurrent();
+    await _progress.incFeed();
     await addXP(10);
   }
 
@@ -414,6 +428,7 @@ class PetStateNotifier extends StateNotifier<PetState> {
       ),
     );
     await _repo.save(pet);
+    await _progress.updateMaxDogsOwned(_repo.loadAll().length);
     await switchActivePet(pet.id);
     _dogAnimState.state = DogAnimationState.happy;
     return true;
