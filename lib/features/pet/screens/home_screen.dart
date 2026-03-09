@@ -40,6 +40,7 @@ class _DogHomeScreenState extends ConsumerState<DogHomeScreen> {
   int? _lastSeenLevel;
   final GlobalKey<ParticleOverlayState> _particleKey = GlobalKey<ParticleOverlayState>();
   Set<String> _seenAchievementIds = <String>{};
+  int? _lastSeenStreak;
 
   @override
   void initState() {
@@ -48,8 +49,20 @@ class _DogHomeScreenState extends ConsumerState<DogHomeScreen> {
       final current = next.unlockedAchievementIds.toSet();
       if (_seenAchievementIds.isEmpty) {
         _seenAchievementIds = current;
+        _lastSeenStreak = next.streak;
         return;
       }
+
+      if (_lastSeenStreak != null && next.streak > _lastSeenStreak! && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('🔥 Daily streak: Day ${next.streak}!'),
+            duration: const Duration(seconds: 2),
+          ),
+        );
+      }
+      _lastSeenStreak = next.streak;
+
       final newlyUnlocked = current.difference(_seenAchievementIds);
       if (newlyUnlocked.isNotEmpty && mounted) {
         final id = newlyUnlocked.first;
