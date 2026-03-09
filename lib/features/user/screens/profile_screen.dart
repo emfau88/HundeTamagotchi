@@ -5,6 +5,15 @@ import 'package:dogtamagotchi/features/user/state/achievement.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+
+
+int _nextStreakMilestone(int streak) {
+  for (final m in const [3, 7, 14, 30]) {
+    if (streak < m) return m;
+  }
+  return 30;
+}
+
 class ProfileScreen extends ConsumerWidget {
   const ProfileScreen({super.key});
 
@@ -33,6 +42,39 @@ class ProfileScreen extends ConsumerWidget {
                   Text('Streak: ${progress.streak} days', style: const TextStyle(fontWeight: FontWeight.w700)),
                   Text('Feed count: ${progress.feedCount}'),
                   Text('Catch sessions: ${progress.catchSessions}'),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text('Daily Login', style: TextStyle(fontWeight: FontWeight.w800)),
+                  const SizedBox(height: 6),
+                  Text(
+                    progress.lastLoginDateUtc == null
+                        ? 'No login recorded yet.'
+                        : 'Last login (UTC): ${progress.lastLoginDateUtc}',
+                  ),
+                  const SizedBox(height: 6),
+                  Builder(
+                    builder: (_) {
+                      final next = _nextStreakMilestone(progress.streak);
+                      final pct = (progress.streak / next).clamp(0.0, 1.0);
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('Next streak milestone: $next days'),
+                          const SizedBox(height: 6),
+                          LinearProgressIndicator(value: pct),
+                        ],
+                      );
+                    },
+                  ),
                 ],
               ),
             ),
