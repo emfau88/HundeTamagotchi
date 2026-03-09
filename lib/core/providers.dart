@@ -7,7 +7,10 @@ import 'package:dogtamagotchi/features/pet/state/dog_animation_state.dart';
 import 'package:dogtamagotchi/features/pet/state/pet_state.dart';
 import 'package:dogtamagotchi/features/pet/state/pet_state_notifier.dart';
 import 'package:dogtamagotchi/features/pet/state/sync_status.dart';
+import 'package:dogtamagotchi/features/user/state/achievement.dart';
 import 'package:dogtamagotchi/features/user/state/user_profile.dart';
+import 'package:dogtamagotchi/features/user/state/user_progress.dart';
+import 'package:dogtamagotchi/features/user/state/user_progress_notifier.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hive/hive.dart';
 
@@ -74,3 +77,14 @@ final notificationSettingsProvider = StateNotifierProvider<NotificationSettingsN
 
 
 final accessoryStatusTextProvider = StateProvider<String?>((ref) => null);
+
+
+final userProgressProvider = StateNotifierProvider<UserProgressNotifier, UserProgress>(
+  (ref) => UserProgressNotifier(ref.watch(petLocalDataSourceProvider)),
+);
+
+final unlockedAchievementsProvider = Provider<List<Achievement>>((ref) {
+  final progress = ref.watch(userProgressProvider);
+  final ids = progress.unlockedAchievementIds.toSet();
+  return achievementCatalog.where((a) => ids.contains(a.id)).toList(growable: false);
+});

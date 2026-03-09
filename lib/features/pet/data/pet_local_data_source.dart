@@ -1,4 +1,5 @@
 import 'package:dogtamagotchi/features/notifications/state/notification_state.dart';
+import 'package:dogtamagotchi/features/user/state/user_progress.dart';
 import 'package:dogtamagotchi/features/pet/state/pet_state.dart';
 import 'package:hive/hive.dart';
 
@@ -9,6 +10,7 @@ class PetLocalDataSource {
   static const petKey = 'pet_state';
   static const lastOpenDateKey = 'last_open_date';
   static const notificationSettingsKey = 'notification_settings';
+  static const userProgressKey = 'user_progress';
 
   final Box<Map> _box;
 
@@ -30,6 +32,16 @@ class PetLocalDataSource {
 
   Future<void> writeNotificationSettings(NotificationState settings) async {
     await _box.put(notificationSettingsKey, settings.toMap());
+  }
+
+  UserProgress readUserProgress() {
+    final raw = _box.get(userProgressKey);
+    if (raw == null) return UserProgress.initial();
+    return UserProgress.fromMap(raw);
+  }
+
+  Future<void> writeUserProgress(UserProgress progress) async {
+    await _box.put(userProgressKey, progress.toMap());
   }
 
 }
