@@ -10,10 +10,17 @@ class Pet {
   final PetState state;
 
   factory Pet.fromMap(Map<dynamic, dynamic> map) {
-    return Pet(
-      id: (map['id'] as String?) ?? 'pet_${DateTime.now().microsecondsSinceEpoch}',
-      state: PetState.fromMap((map['state'] as Map?) ?? const {}),
-    );
+    try {
+      return Pet(
+        id: (map['id'] as String?) ?? 'pet_${DateTime.now().microsecondsSinceEpoch}',
+        state: PetState.fromMap((map['state'] as Map?) ?? const {}),
+      );
+    } catch (_) {
+      return Pet(
+        id: 'pet_${DateTime.now().microsecondsSinceEpoch}',
+        state: PetState.initial(),
+      );
+    }
   }
 
   Map<String, dynamic> toMap() {

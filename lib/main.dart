@@ -11,8 +11,22 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Hive.initFlutter();
 
-  final legacyBox = await Hive.openBox<Map>(PetLocalDataSource.boxName);
-  final petsBox = await Hive.openBox<List>(PetRepository.boxName);
+  late final Box<Map> legacyBox;
+  late final Box<List> petsBox;
+
+  try {
+    legacyBox = await Hive.openBox<Map>(PetLocalDataSource.boxName);
+  } catch (_) {
+    await Hive.deleteBoxFromDisk(PetLocalDataSource.boxName);
+    legacyBox = await Hive.openBox<Map>(PetLocalDataSource.boxName);
+  }
+
+  try {
+    petsBox = await Hive.openBox<List>(PetRepository.boxName);
+  } catch (_) {
+    await Hive.deleteBoxFromDisk(PetRepository.boxName);
+    petsBox = await Hive.openBox<List>(PetRepository.boxName);
+  }
 
   final repo = PetRepository(petsBox);
   await repo.migrateFromLegacy(legacyBox);

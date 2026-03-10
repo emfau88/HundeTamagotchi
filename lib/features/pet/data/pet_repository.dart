@@ -13,10 +13,17 @@ class PetRepository {
   List<Pet> loadAll() {
     final raw = _box.get(petsKey);
     if (raw == null) return <Pet>[];
-    return raw
-        .whereType<Map>()
-        .map((m) => Pet.fromMap(m))
-        .toList(growable: false);
+
+    final pets = <Pet>[];
+    for (final item in raw) {
+      if (item is! Map) continue;
+      try {
+        pets.add(Pet.fromMap(item));
+      } catch (_) {
+        // Skip corrupted rows.
+      }
+    }
+    return pets;
   }
 
   Future<void> save(Pet pet) async {
@@ -53,12 +60,16 @@ class PetRepository {
     final old = legacyPetBox.get('pet_state');
     if (old == null) return;
 
-    final pet = Pet(
-      id: _newId(),
-      state: PetState.fromMap(old),
-    );
-    await save(pet);
-    await legacyPetBox.delete('pet_state');
+    try {
+      final pet = Pet(
+        id: _newId(),
+        state: PetState.fromMap(old),
+      );
+      await save(pet);
+      await legacyPetBox.delete('pet_state');
+    } catch (_) {
+      // Ignore legacy corruption; app will continue with a fresh pet.
+    }
   }
 
   static String _newId() => 'pet_${DateTime.now().microsecondsSinceEpoch}';
